@@ -1,0 +1,43 @@
+README.md
+  s_ddca407bcba432::t_8be9dac557f97e 7-8,10,12,30-32,46,146,148,155-156
+scripts/publish-release.sh
+  s_ddca407bcba432::t_29aa543754b0ae 2,6,11-12,15,42,48,58-64,66,69,85-91
+tpms-app/app/build.gradle.kts
+  s_ddca407bcba432::t_b7876436789b52 22-23,25,28
+tpms-app/app/src/main/AndroidManifest.xml
+  s_ddca407bcba432::t_675a2382591dfd 12
+tpms-app/app/src/main/java/com/example/tpms/TpmsParser.kt
+  s_ddca407bcba432::t_07ad6e7bbf1230 120
+tpms-app/app/src/main/java/com/example/tpms/ui/PairingUI.kt
+  s_ddca407bcba432::t_e50339513ce792 7,9,19,24,26-27,40,52,55-62,72-73,85-86,90-91,102,105,172,175,177,180,197,209-214,234,239,244,247-249,251
+tpms-app/app/src/main/java/com/example/tpms/ui/SettingsUI.kt
+  s_ddca407bcba432::t_304f356b11a405 26,30,48-53,64-66,69-71,73,87-95,97-98,100-106,108-109,111-129,131-148,150-152,155-219,221-222,224-230,232-257,260-266,294,296-297,299-300,302,390,447,449,451
+tpms-app/app/src/main/java/com/example/tpms/ui/TpmsUI.kt
+  s_ddca407bcba432::t_5d2b901f9eedc6 8,10,28,40-41,49-55,65,78,81-92,95,99,111-112,119-120,124-125,133,137,140,150,156-157,167,172-175,180,184,254,259-260,262-263,271-278,293-303,305,331-333,343,348
+tpms-app/app/src/main/java/com/example/tpms/update/ReleaseParser.kt
+  s_ddca407bcba432::t_ff97fdc0ef7f5e 5,22,45,60,81,113
+tpms-app/app/src/main/java/com/example/tpms/update/UpdateManager.kt
+  s_ddca407bcba432::t_46ebf9a3f8ae88 13,56,73,88-90,94,149,155,169,209,253,256,258,260,268,274,281,289,293,328-329,365,367,394,396,401
+tpms-app/app/src/main/res/values-es-rES/strings.xml
+  s_ddca407bcba432::t_25fec75eb412d3 1-183
+tpms-app/app/src/main/res/values/strings.xml
+  s_ddca407bcba432::t_7b633ffe173d3b 2-182
+tpms-app/app/src/test/java/com/example/tpms/update/ReleaseParserTest.kt
+  s_ddca407bcba432::t_cbd429753cf243 10,18
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.6",
+  "base_commit_sha": "de1064266963a79658d694110c92b0b4c4b349c8",
+  "prompts": {},
+  "sessions": {
+    "s_ddca407bcba432": {
+      "agent_id": {
+        "tool": "opencode",
+        "id": "ses_d8c61c0bdffeR03yhV24tU8Y7P",
+        "model": "inditex/KAIA/deepseek-v4.1-flash"
+      },
+      "human_author": "Diego Fernandez Fernandez <diegoff@tempe.es>"
+    }
+  }
+}
