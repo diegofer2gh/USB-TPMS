@@ -19,13 +19,13 @@ android {
         applicationId = "com.example.tpms"
         minSdk = 21
         targetSdk = 34
-        versionCode = 12
-        versionName = "1.12"
+        versionCode = 13
+        versionName = "1.13"
 
-        // In-app updater: latest published release of the public Gitea repository.
+        // In-app updater: latest published release of this project's own GitHub repository.
         buildConfigField(
             "String", "UPDATE_API_URL",
-            "\"https://git.vhelectronics.com/api/v1/repos/vhadmin/Deelife-TPMS/releases/latest\""
+            "\"https://api.github.com/repos/diegofer2gh/USB-TPMS/releases/latest\""
         )
     }
 

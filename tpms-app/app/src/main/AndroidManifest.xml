@@ -9,7 +9,7 @@
     <!-- Android 14+: a connectedDevice foreground service must hold one of a set of
          permissions before USB access is granted (e.g. right after boot). -->
     <uses-permission android:name="android.permission.CHANGE_NETWORK_STATE" />
-    <!-- In-app updates from the Gitea releases page -->
+    <!-- In-app updates from this project's GitHub releases page -->
     <uses-permission android:name="android.permission.INTERNET" />
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
     <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />

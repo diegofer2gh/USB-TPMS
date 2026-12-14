@@ -117,10 +117,7 @@ class TpmsParser {
                     }
                 }
 
-                val sensorName = when (position) {
-                    0x00 -> "Front Left"; 0x01 -> "Front Right"
-                    0x10 -> "Rear Left"; 0x11 -> "Rear Right"; else -> null
-                }
+                val sensorName = com.example.tpms.i18n.TireNames.forPosition(position)
                 _tpmsState.update { current ->
                     when (position) {
                         0x00 -> current.copy(frontLeft = tireData)

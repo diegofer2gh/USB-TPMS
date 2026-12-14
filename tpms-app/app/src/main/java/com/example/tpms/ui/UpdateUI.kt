@@ -11,11 +11,13 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
+import com.example.tpms.R
 import com.example.tpms.TpmsManager
 import com.example.tpms.update.ReleaseParser
 import com.example.tpms.update.UpdateInfo
@@ -30,8 +32,9 @@ private val AccentGreen = Color(0xFF00E676)
 private val Muted       = Color(0xFF9999AA)
 private val ErrorRed    = Color(0xFFFF5555)
 
+@Composable
 private fun sizeText(info: UpdateInfo): String =
-    if (info.apkSize > 0) " · %.1f MB".format(info.apkSize / 1_048_576f) else ""
+    if (info.apkSize > 0) stringResource(R.string.update_size, info.apkSize / 1_048_576f) else ""
 
 /** Update prompt shown on top of every screen. Never covers an active tyre alarm. */
 @Composable
@@ -57,9 +60,9 @@ fun UpdateDialogHost() {
             modifier = Modifier.fillMaxWidth(0.9f).widthIn(max = 600.dp)
         ) {
             Column(modifier = Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                Text("🔄  Update available", color = Color.White, fontSize = 20.sp, fontWeight = FontWeight.ExtraBold)
+                Text(stringResource(R.string.update_available), color = Color.White, fontSize = 20.sp, fontWeight = FontWeight.ExtraBold)
                 Text(
-                    "Installed v${UpdateManager.installedVersionName}  →  New v${info.versionName}${sizeText(info)}",
+                    stringResource(R.string.update_versions, UpdateManager.installedVersionName, info.versionName, sizeText(info)),
                     color = Accent, fontSize = 14.sp, fontWeight = FontWeight.Bold
                 )
                 val notes = remember(info.notes) { ReleaseParser.plainNotes(info.notes) }
@@ -78,28 +81,25 @@ fun UpdateDialogHost() {
                         if (s.progress >= 0f) {
                             LinearProgressIndicator(progress = { s.progress }, color = AccentGreen,
                                 trackColor = Color(0x33FFFFFF), modifier = Modifier.fillMaxWidth())
-                            Text("Downloading… ${(s.progress * 100).toInt()}%", color = Muted, fontSize = 13.sp)
+                            Text(stringResource(R.string.downloading_progress, (s.progress * 100).toInt()), color = Muted, fontSize = 13.sp)
                         } else {
                             LinearProgressIndicator(color = AccentGreen, trackColor = Color(0x33FFFFFF),
                                 modifier = Modifier.fillMaxWidth())
-                            Text("Downloading…", color = Muted, fontSize = 13.sp)
+                            Text(stringResource(R.string.downloading), color = Muted, fontSize = 13.sp)
                         }
                     }
                     is UpdateState.Installing -> {
                         LinearProgressIndicator(color = AccentGreen, trackColor = Color(0x33FFFFFF),
                             modifier = Modifier.fillMaxWidth())
-                        Text("Confirm the installation in the Android dialog. Monitoring restarts automatically.",
-                            color = Muted, fontSize = 13.sp)
+                        Text(stringResource(R.string.install_confirm), color = Muted, fontSize = 13.sp)
                     }
                     is UpdateState.NeedsInstallPermission ->
-                        Text("Android needs permission for TPMS to install updates. Tap \"Allow\", enable " +
-                             "\"Allow from this source\", then press Back to return here.",
+                        Text(stringResource(R.string.needs_install_permission),
                             color = Color(0xFFFFD600), fontSize = 13.sp)
                     is UpdateState.Failed ->
                         Text(s.message, color = ErrorRed, fontSize = 13.sp)
                     else ->
-                        Text("Tyre monitoring pauses for a few seconds while the update installs and then restarts automatically.",
-                            color = Muted, fontSize = 13.sp)
+                        Text(stringResource(R.string.update_pauses), color = Muted, fontSize = 13.sp)
                 }
 
                 Row(
@@ -109,22 +109,22 @@ fun UpdateDialogHost() {
                 ) {
                     when (state) {
                         is UpdateState.Downloading ->
-                            DialogButton("Cancel", primary = false) { UpdateManager.cancelDownload() }
+                            DialogButton(stringResource(R.string.btn_cancel), primary = false) { UpdateManager.cancelDownload() }
                         is UpdateState.Installing ->
-                            DialogButton("Hide", primary = false) { UpdateManager.dismissDialog() }
+                            DialogButton(stringResource(R.string.btn_hide), primary = false) { UpdateManager.dismissDialog() }
                         is UpdateState.NeedsInstallPermission -> {
-                            DialogButton("Later", primary = false) { UpdateManager.dismissDialog() }
-                            DialogButton("Allow", primary = true) { UpdateManager.openInstallPermissionSettings(context) }
+                            DialogButton(stringResource(R.string.btn_later), primary = false) { UpdateManager.dismissDialog() }
+                            DialogButton(stringResource(R.string.btn_allow), primary = true) { UpdateManager.openInstallPermissionSettings(context) }
                         }
                         is UpdateState.Failed -> {
-                            DialogButton("Release page", primary = false) { UpdateManager.openReleasePage(context) }
-                            DialogButton("Later", primary = false) { UpdateManager.dismissDialog() }
-                            DialogButton("Retry", primary = true) { UpdateManager.startUpdate(context) }
+                            DialogButton(stringResource(R.string.btn_release_page), primary = false) { UpdateManager.openReleasePage(context) }
+                            DialogButton(stringResource(R.string.btn_later), primary = false) { UpdateManager.dismissDialog() }
+                            DialogButton(stringResource(R.string.btn_retry), primary = true) { UpdateManager.startUpdate(context) }
                         }
                         else -> {
-                            DialogButton("Skip version", primary = false) { UpdateManager.skipVersion() }
-                            DialogButton("Later", primary = false) { UpdateManager.dismissDialog() }
-                            DialogButton("Update now", primary = true) { UpdateManager.startUpdate(context) }
+                            DialogButton(stringResource(R.string.btn_skip_version), primary = false) { UpdateManager.skipVersion() }
+                            DialogButton(stringResource(R.string.btn_later), primary = false) { UpdateManager.dismissDialog() }
+                            DialogButton(stringResource(R.string.btn_update_now), primary = true) { UpdateManager.startUpdate(context) }
                         }
                     }
                 }
@@ -151,15 +151,15 @@ fun UpdateSettingsCard() {
     val autoCheck by UpdateManager.autoCheck.collectAsState()
 
     val (statusText, statusColor) = when (val s = state) {
-        is UpdateState.Idle -> "Updates come from git.vhelectronics.com" to Muted
-        is UpdateState.Checking -> "Checking for updates…" to Muted
-        is UpdateState.UpToDate -> "✓ You have the latest version" to AccentGreen
-        is UpdateState.Available -> "v${s.info.versionName} is available" to Color(0xFFFFD600)
+        is UpdateState.Idle -> stringResource(R.string.update_status_idle) to Muted
+        is UpdateState.Checking -> stringResource(R.string.update_status_checking) to Muted
+        is UpdateState.UpToDate -> stringResource(R.string.update_status_uptodate) to AccentGreen
+        is UpdateState.Available -> stringResource(R.string.update_status_available, s.info.versionName) to Color(0xFFFFD600)
         is UpdateState.Downloading ->
-            (if (s.progress >= 0f) "Downloading v${s.info.versionName}… ${(s.progress * 100).toInt()}%"
-             else "Downloading v${s.info.versionName}…") to Accent
-        is UpdateState.NeedsInstallPermission -> "Waiting for install permission" to Color(0xFFFFD600)
-        is UpdateState.Installing -> "Installing v${s.info.versionName}…" to Accent
+            (if (s.progress >= 0f) stringResource(R.string.update_status_downloading_pct, s.info.versionName, (s.progress * 100).toInt())
+             else stringResource(R.string.update_status_downloading, s.info.versionName)) to Accent
+        is UpdateState.NeedsInstallPermission -> stringResource(R.string.update_status_needs_permission) to Color(0xFFFFD600)
+        is UpdateState.Installing -> stringResource(R.string.update_status_installing, s.info.versionName) to Accent
         is UpdateState.Failed -> s.message to ErrorRed
     }
 
@@ -169,11 +169,11 @@ fun UpdateSettingsCard() {
     ) {
         Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
             Column(modifier = Modifier.weight(1f)) {
-                Text("Installed Version", color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.Medium)
-                Text("v${UpdateManager.installedVersionName} (build ${UpdateManager.installedVersionCode})",
+                Text(stringResource(R.string.installed_version), color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.Medium)
+                Text(stringResource(R.string.version_with_build, UpdateManager.installedVersionName, UpdateManager.installedVersionCode),
                     color = Accent, fontSize = 12.sp, fontWeight = FontWeight.Bold)
             }
-            Text("Auto-check", color = Muted, fontSize = 12.sp)
+            Text(stringResource(R.string.auto_check), color = Muted, fontSize = 12.sp)
             Spacer(modifier = Modifier.width(6.dp))
             Switch(checked = autoCheck, onCheckedChange = { UpdateManager.setAutoCheck(it) },
                 colors = SwitchDefaults.colors(checkedThumbColor = AccentGreen, checkedTrackColor = AccentGreen.copy(alpha = 0.4f)))
@@ -189,7 +189,8 @@ fun UpdateSettingsCard() {
             modifier = Modifier.fillMaxWidth().height(36.dp),
             contentPadding = PaddingValues(0.dp)
         ) {
-            Text(if (hasUpdate) "Show Update ⬇" else "Check for Updates 🔄", color = Color.White, fontSize = 13.sp)
+            Text(stringResource(if (hasUpdate) R.string.btn_show_update else R.string.btn_check_updates),
+                color = Color.White, fontSize = 13.sp)
         }
     }
 }

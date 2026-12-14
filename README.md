@@ -4,13 +4,12 @@ A modern, reliable, and lightweight native Android application and background mo
 
 Designed specifically to replace the unstable, crash-prone "StoreBao" application on Android automotive head units (Android 10+) and mobile devices.
 
-[![Latest Release](https://img.shields.io/badge/Release-latest-blue.svg)](https://git.vhelectronics.com/vhadmin/Deelife-TPMS/releases/latest)
-[![Download APK](https://img.shields.io/badge/Download-APK-success.svg)](https://git.vhelectronics.com/vhadmin/Deelife-TPMS/releases/latest)
-[![Bug Report](https://img.shields.io/badge/Report%20Bug-report.vhelectronics.com-orange.svg)](https://report.vhelectronics.com/)
+[![Latest Release](https://img.shields.io/github/v/release/diegofer2gh/USB-TPMS?label=release)](https://github.com/diegofer2gh/USB-TPMS/releases/latest)
+[![Download APK](https://img.shields.io/badge/Download-APK-success.svg)](https://github.com/diegofer2gh/USB-TPMS/releases/latest)
 
-📥 **APK Download:** get `Deelife-TPMS-vX.YY.apk` from the [latest release](https://git.vhelectronics.com/vhadmin/Deelife-TPMS/releases/latest). From v1.12 on, the app updates itself (see [App Updates](#6-app-updates)).
+📥 **APK Download:** get `Deelife-TPMS-vX.YY.apk` from the [latest release](https://github.com/diegofer2gh/USB-TPMS/releases/latest). From v1.13 on, the app updates itself from these GitHub releases (see [App Updates](#6-app-updates)).
 
-> **Upgrading from v1.11:** v1.12 is signed with the new permanent release key. Uninstall v1.11 once, then install v1.12. Sensor pairing is stored in the USB receiver and is kept.
+> **Upgrading from an older build (v1.11 / v1.12):** v1.13 is signed with this fork's own permanent release key, so Android cannot install it on top of the previous signature. Uninstall the old **TPMS** app once, then install `Deelife-TPMS-v1.13.apk`. Sensor pairing is stored in the USB receiver and is kept.
 
 ---
 
@@ -28,7 +27,9 @@ Designed specifically to replace the unstable, crash-prone "StoreBao" applicatio
   * Sensor diagnostic status (Running, Idle, Signal Drop).
 * **Sensor Calibration:** Fine-tune individual tire pressure offsets (±0.50 BAR / ±7.0 PSI) directly from the settings to calibrate against workshop pressure gauges.
 * **Sensor ID Pairing Wizard:** Step-by-step on-screen pairing guide ("ID Study") to easily pair replacement sensors.
-* **In-App Updates:** Checks this repository for new releases over the head unit's own internet connection and installs them after confirmation.
+* **In-App Updates:** Checks this repository's GitHub releases over the head unit's own internet connection and installs them after confirmation.
+* **Multi-language:** Ships in English and **Spanish (Spain)** using standard Android resources (`values/`, `values-es-rES/`); the UI follows the system language.
+* **Head-unit friendly layout:** On short landscape screens the dashboard, settings and pairing screens scroll instead of clipping at the bottom.
 * **Alarm Snoozing & Management:** Quick snooze actions (10 min, 30 min, until next restart) with yellow dashboard indicators and early un-snooze capability. Safety-critical fast leak alarms are never suppressed.
 
 ---
@@ -42,7 +43,7 @@ Designed specifically to replace the unstable, crash-prone "StoreBao" applicatio
 * **Background Architecture:** Android Foreground Service with dedicated High & Low priority Notification Channels (`TPMS_ALERT_CHANNEL` and `TPMS_CHANNEL`)
 * **Compatibility:** Android 5.0 (API 21) up to Android 14+ (API 34)
 * **APK Signature:** V1 (JAR) + V2 + V3 signing with a dedicated release key (certificate SHA-256 `F5:75:78:43:…:47:FF`), required for in-app updates
-* **Updates:** Gitea releases API + Android `PackageInstaller` sessions (no extra libraries)
+* **Updates:** GitHub releases API + Android `PackageInstaller` sessions (no extra libraries)
 
 ---
 
@@ -142,17 +143,17 @@ Tap the **Settings ⚙️** button at the bottom of the dashboard:
 ## 🏗 Building & Releasing (maintainers)
 
 * Build: `cd tpms-app && ./gradlew assembleRelease` (JDK 17, Android SDK path in `local.properties`).
-* Release signing reads `tpms-app/keystore.properties` (git-ignored): `storeFile`, `storePassword`, `keyAlias`, `keyPassword`. **Keep the keystore backed up.** If it is lost, users cannot update any more and must reinstall.
+* Release signing reads `tpms-app/keystore.properties` (git-ignored): `storeFile`, `storePassword`, `keyAlias`, `keyPassword`. **Keep the keystore backed up.** If it is lost, users cannot update any more and must reinstall. This project uses its own permanent key (not the upstream one).
 * Publish: bump `versionCode` and `versionName` in `app/build.gradle.kts`, commit, write notes, then run
-  `scripts/publish-release.sh release-notes/vX.YY.md`. The script builds, checks the signing certificate, tags, creates the Gitea release and uploads the APK plus `update.json` (`versionCode`, `versionName`, `apk`, `sha256`, `minSdk`), which the in-app updater reads.
+  `scripts/publish-release.sh release-notes/vX.YY.md`. The script builds, checks the APK is signed with the configured key, tags, creates the **GitHub** release in `diegofer2gh/USB-TPMS` (via `gh`) and uploads the APK plus `update.json` (`versionCode`, `versionName`, `apk`, `sha256`, `minSdk`), which the in-app updater reads.
 
 ---
 
 ## 🐛 Bug Reports & Community Feedback
 
 Find a bug or have an enhancement request?
-Submit reports directly without needing an account at:
-👉 **[https://report.vhelectronics.com/](https://report.vhelectronics.com/)** (Select **Deelife TPMS** from the project list).
+Open an issue in this repository:
+👉 **[https://github.com/diegofer2gh/USB-TPMS/issues](https://github.com/diegofer2gh/USB-TPMS/issues)**.
 
 ---
 

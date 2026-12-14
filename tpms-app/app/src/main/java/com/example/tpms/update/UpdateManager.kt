@@ -10,6 +10,7 @@ import android.net.Uri
 import android.os.Build
 import android.provider.Settings
 import android.util.Log
+import com.example.tpms.R
 import com.example.tpms.BuildConfig
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
@@ -52,7 +53,7 @@ sealed class UpdateState {
 }
 
 /**
- * Checks the public Gitea repository for a newer release, downloads the APK over the
+ * Checks the project's GitHub repository for a newer release, downloads the APK over the
  * head unit's own network connection and hands it to Android's PackageInstaller.
  * Android always asks the user to confirm the install; nothing is installed silently.
  */
@@ -69,6 +70,7 @@ object UpdateManager {
 
     private val scope = CoroutineScope(Dispatchers.Main + SupervisorJob())
     private var prefs: SharedPreferences? = null
+    private var appContext: Context? = null
     private var job: Job? = null
 
     private val _state = MutableStateFlow<UpdateState>(UpdateState.Idle)
@@ -83,9 +85,13 @@ object UpdateManager {
     val installedVersionName: String get() = BuildConfig.VERSION_NAME
     val installedVersionCode: Int get() = BuildConfig.VERSION_CODE
 
+    private fun context(): Context =
+        appContext ?: throw IllegalStateException("UpdateManager.init() must be called first")
+
     fun init(context: Context) {
         if (prefs != null) return
         val app = context.applicationContext
+        appContext = app
         prefs = app.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
         _autoCheck.value = prefs!!.getBoolean(KEY_AUTO_CHECK, true)
         scope.launch(Dispatchers.IO) { cleanUpOldDownloads(app) }
@@ -140,13 +146,13 @@ object UpdateManager {
         if (job?.isActive == true) return
         if (!isOnline(context)) {
             // Auto-check: stay quiet and retry later (the head unit may not be online yet).
-            if (userInitiated) _state.value = UpdateState.Failed("No internet connection. Connect the head unit to Wi-Fi or a hotspot.", null)
+            if (userInitiated) _state.value = UpdateState.Failed(context.getString(R.string.update_no_internet), null)
             return
         }
         _state.value = UpdateState.Checking
         job = scope.launch {
             try {
-                val info = withContext(Dispatchers.IO) { fetchLatest() }
+                val info = withContext(Dispatchers.IO) { fetchLatest(context) }
                 prefs?.edit()?.putLong(KEY_LAST_CHECK, System.currentTimeMillis())?.apply()
                 if (info == null) {
                     _state.value = UpdateState.UpToDate
@@ -160,7 +166,7 @@ object UpdateManager {
                 throw e
             } catch (e: Exception) {
                 Log.w(TAG, "Update check failed: ${e.message}")
-                _state.value = if (userInitiated) UpdateState.Failed("Update check failed: ${e.message}", null) else UpdateState.Idle
+                _state.value = if (userInitiated) UpdateState.Failed(context.getString(R.string.update_check_failed, e.message ?: ""), null) else UpdateState.Idle
             }
         }
     }
@@ -200,7 +206,7 @@ object UpdateManager {
                 throw e
             } catch (e: Exception) {
                 Log.e(TAG, "Update failed", e)
-                _state.value = UpdateState.Failed(e.message ?: "Update failed", info)
+                _state.value = UpdateState.Failed(e.message ?: context.getString(R.string.update_failed), info)
             }
         }
     }
@@ -244,14 +250,14 @@ object UpdateManager {
                 _dialogVisible.value = false
             }
             PackageInstaller.STATUS_FAILURE_ABORTED ->
-                _state.value = UpdateState.Failed("Installation was cancelled.", info)
+                _state.value = UpdateState.Failed(context().getString(R.string.update_install_cancelled), info)
             PackageInstaller.STATUS_FAILURE_CONFLICT ->
                 _state.value = UpdateState.Failed(
-                    "The installed app is signed with a different key. Uninstall it once, then install the new version from the release page.", info)
+                    context().getString(R.string.update_install_conflict), info)
             PackageInstaller.STATUS_FAILURE_STORAGE ->
-                _state.value = UpdateState.Failed("Not enough storage space to install the update.", info)
+                _state.value = UpdateState.Failed(context().getString(R.string.update_install_storage), info)
             else ->
-                _state.value = UpdateState.Failed("Installation failed: ${message ?: "error $status"}", info)
+                _state.value = UpdateState.Failed(context().getString(R.string.update_install_failed, message ?: context().getString(R.string.update_error_code, status)), info)
         }
     }
 
@@ -259,20 +265,20 @@ object UpdateManager {
     // Internals
     // -----------------------------------------------------------------------
 
-    private fun fetchLatest(): UpdateInfo? {
+    private fun fetchLatest(context: Context): UpdateInfo? {
         val conn = open(BuildConfig.UPDATE_API_URL)
         val body = try {
             when (val code = conn.responseCode) {
                 200 -> conn.inputStream.bufferedReader().use { it.readText() }
                 404 -> return null // no published release yet
-                else -> throw IOException("server returned HTTP $code")
+                else -> throw IOException(context.getString(R.string.update_server_error, code))
             }
         } finally {
             conn.disconnect()
         }
         val release = ReleaseParser.parseRelease(body)
         val manifest = release.assets.firstOrNull { it.name == MANIFEST_ASSET }?.let {
-            try { ReleaseParser.parseManifest(httpGetText(it.url)) }
+            try { ReleaseParser.parseManifest(httpGetText(context, it.url)) }
             catch (e: Exception) { Log.w(TAG, "Ignoring unreadable $MANIFEST_ASSET: ${e.message}"); null }
         }
         val info = ReleaseParser.buildUpdateInfo(release, manifest) ?: return null
@@ -280,11 +286,11 @@ object UpdateManager {
         return info.takeIf { ReleaseParser.isNewer(it, installedVersionCode, installedVersionName) }
     }
 
-    private fun httpGetText(url: String): String {
+    private fun httpGetText(context: Context, url: String): String {
         val conn = open(url)
         try {
             val code = conn.responseCode
-            if (code != 200) throw IOException("HTTP $code for $url")
+            if (code != 200) throw IOException(context.getString(R.string.update_http_error, code, url))
             return conn.inputStream.bufferedReader().use { it.readText() }
         } finally {
             conn.disconnect()
@@ -319,8 +325,8 @@ object UpdateManager {
                 val append = when (val code = conn.responseCode) {
                     206 -> true
                     200 -> { offset = 0L; false }
-                    416 -> { part.delete(); throw IOException("Download could not be resumed, please try again.") }
-                    else -> throw IOException("Download failed: HTTP $code")
+                    416 -> { part.delete(); throw IOException(context.getString(R.string.update_resume_failed)) }
+                    else -> throw IOException(context.getString(R.string.update_download_http, code))
                 }
                 val length = conn.getHeaderField("Content-Length")?.toLongOrNull() ?: -1L
                 val total = when {
@@ -356,9 +362,9 @@ object UpdateManager {
 
         if (!matches(part, info)) {
             part.delete()
-            throw IOException("Downloaded file is damaged (size/checksum mismatch). Please try again.")
+            throw IOException(context.getString(R.string.update_download_damaged))
         }
-        if (!part.renameTo(target)) throw IOException("Could not save the downloaded update.")
+        if (!part.renameTo(target)) throw IOException(context.getString(R.string.update_save_failed))
         return target
     }
 
@@ -385,14 +391,14 @@ object UpdateManager {
     private fun verifyArchive(context: Context, apk: File) {
         @Suppress("DEPRECATION")
         val pkg = context.packageManager.getPackageArchiveInfo(apk.path, 0)
-            ?: throw IOException("Downloaded file is not a valid APK.")
+            ?: throw IOException(context.getString(R.string.update_not_apk))
         if (pkg.packageName != context.packageName) {
-            throw IOException("Downloaded APK belongs to another app (${pkg.packageName}).")
+            throw IOException(context.getString(R.string.update_wrong_app, pkg.packageName))
         }
         val code = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) pkg.longVersionCode
                    else @Suppress("DEPRECATION") pkg.versionCode.toLong()
         if (code <= installedVersionCode) {
-            throw IOException("Downloaded APK (build $code) is not newer than the installed build $installedVersionCode.")
+            throw IOException(context.getString(R.string.update_not_newer, code, installedVersionCode.toLong()))
         }
     }
 

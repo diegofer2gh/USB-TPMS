@@ -4,7 +4,9 @@ import androidx.compose.animation.animateColor
 import androidx.compose.animation.core.*
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import com.example.tpms.PairingState
@@ -14,17 +16,20 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.example.tpms.R
 import com.example.tpms.TpmsManager
+import com.example.tpms.i18n.TireNames
+import com.example.tpms.i18n.tireLabel
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.Canvas
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.geometry.Offset
-import com.example.tpms.R
 
 private val Surface0    = Color(0xFF0B0D14)
 private val Surface1    = Color(0xFF161A24)
@@ -32,12 +37,7 @@ private val Surface2    = Color(0xFF1E2330)
 private val Accent      = Color(0xFF4A90FF)
 private val AccentGreen = Color(0xFF00E676)
 
-private val TIRE_POSITIONS = listOf(
-    Triple("Front Left",  "FL", 0),
-    Triple("Front Right", "FR", 1),
-    Triple("Rear Left",   "RL", 16),
-    Triple("Rear Right",  "RR", 17)
-)
+private val CompactPairingHeight = 520.dp
 
 @Composable
 fun PairingUI(onBack: () -> Unit, onPairPosition: (Int) -> Unit) {
@@ -49,10 +49,17 @@ fun PairingUI(onBack: () -> Unit, onPairPosition: (Int) -> Unit) {
     Box(
         modifier = Modifier.fillMaxSize()
             .background(Brush.radialGradient(listOf(Surface1, Surface0), radius = 1000f))
+            .windowInsetsPadding(WindowInsets.safeDrawing)
             .padding(16.dp)
     ) {
-        Column(modifier = Modifier.fillMaxSize(), horizontalAlignment = Alignment.CenterHorizontally) {
-            Text("🔔 Sensor Pairing", color = Color.White, fontSize = 20.sp,
+        BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
+        val isCompact = maxHeight < CompactPairingHeight
+        Column(
+            modifier = if (isCompact) Modifier.fillMaxWidth().verticalScroll(rememberScrollState())
+                       else Modifier.fillMaxSize(),
+            horizontalAlignment = Alignment.CenterHorizontally
+        ) {
+            Text(stringResource(R.string.pairing_title), color = Color.White, fontSize = 20.sp,
                 fontWeight = FontWeight.ExtraBold, modifier = Modifier.padding(top = 4.dp, bottom = 8.dp))
             WizardInstruction(pairingState)
             Spacer(modifier = Modifier.height(16.dp))
@@ -62,7 +69,8 @@ fun PairingUI(onBack: () -> Unit, onPairPosition: (Int) -> Unit) {
                 else
                     onPairPosition(pos)
             }
-            Box(modifier = Modifier.weight(1f).fillMaxWidth()) {
+            Box(modifier = if (isCompact) Modifier.fillMaxWidth().height(300.dp)
+                           else Modifier.weight(1f).fillMaxWidth()) {
                 val activePos = when (pairingState) {
                     is PairingState.Pairing -> (pairingState as PairingState.Pairing).positionCode
                     is PairingState.Success -> (pairingState as PairingState.Success).positionCode
@@ -74,13 +82,13 @@ fun PairingUI(onBack: () -> Unit, onPairPosition: (Int) -> Unit) {
                 }
                 Row(modifier = Modifier.fillMaxSize(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     Column(modifier = Modifier.weight(1f).fillMaxHeight(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                        PairingCard(TIRE_POSITIONS[0].first, TIRE_POSITIONS[0].second, TIRE_POSITIONS[0].third, pairingState, handleCardClick, Modifier.weight(1f))
-                        PairingCard(TIRE_POSITIONS[2].first, TIRE_POSITIONS[2].second, TIRE_POSITIONS[2].third, pairingState, handleCardClick, Modifier.weight(1f))
+                        PairingCard(TireNames.FRONT_LEFT, 0, pairingState, handleCardClick, Modifier.weight(1f))
+                        PairingCard(TireNames.REAR_LEFT, 16, pairingState, handleCardClick, Modifier.weight(1f))
                     }
                     Spacer(modifier = Modifier.width(96.dp))
                     Column(modifier = Modifier.weight(1f).fillMaxHeight(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                        PairingCard(TIRE_POSITIONS[1].first, TIRE_POSITIONS[1].second, TIRE_POSITIONS[1].third, pairingState, handleCardClick, Modifier.weight(1f))
-                        PairingCard(TIRE_POSITIONS[3].first, TIRE_POSITIONS[3].second, TIRE_POSITIONS[3].third, pairingState, handleCardClick, Modifier.weight(1f))
+                        PairingCard(TireNames.FRONT_RIGHT, 1, pairingState, handleCardClick, Modifier.weight(1f))
+                        PairingCard(TireNames.REAR_RIGHT, 17, pairingState, handleCardClick, Modifier.weight(1f))
                     }
                 }
             }
@@ -91,8 +99,9 @@ fun PairingUI(onBack: () -> Unit, onPairPosition: (Int) -> Unit) {
                 shape = RoundedCornerShape(12.dp),
                 modifier = Modifier.fillMaxWidth().height(48.dp)
             ) {
-                Text("← Return to Dashboard", color = Color.White, fontSize = 15.sp)
+                Text(stringResource(R.string.return_to_dashboard), color = Color.White, fontSize = 15.sp)
             }
+        }
         }
     }
 }
@@ -160,15 +169,15 @@ private fun WizardInstruction(state: PairingState) {
         infiniteRepeatable(tween(800, easing = FastOutSlowInEasing), RepeatMode.Reverse), label = "bra")
     val (icon, message, color) = when (state) {
         is PairingState.Idle ->
-            Triple("🔔", "Tap a tyre position below to begin.", Color(0xFF9999BB))
+            Triple("🔔", stringResource(R.string.pairing_idle), Color(0xFF9999BB))
         is PairingState.Pairing -> when (state.step) {
             PairingStep.WAITING_FOR_DROP ->
-                Triple("🔩", "Step 1: Unscrew the valve sensor briefly.", Color(0xFFFFD600))
+                Triple("🔩", stringResource(R.string.pairing_step_drop), Color(0xFFFFD600))
             PairingStep.WAITING_FOR_RISE ->
-                Triple("✅", "Step 2: Screw the sensor back on tightly.", AccentGreen)
+                Triple("✅", stringResource(R.string.pairing_step_rise), AccentGreen)
         }
         is PairingState.Success ->
-            Triple("🎉", "Pairing complete! Sensor registered.", AccentGreen)
+            Triple("🎉", stringResource(R.string.pairing_complete), AccentGreen)
     }
     Row(
         modifier = Modifier.fillMaxWidth().background(Surface2, RoundedCornerShape(12.dp)).padding(12.dp),
@@ -185,7 +194,7 @@ private fun WizardInstruction(state: PairingState) {
 
 @Composable
 private fun PairingCard(
-    label: String, shortCode: String, posCode: Int,
+    name: String, posCode: Int,
     state: PairingState, onPair: (Int) -> Unit,
     modifier: Modifier = Modifier
 ) {
@@ -197,6 +206,12 @@ private fun PairingCard(
         animationSpec = infiniteRepeatable(tween(700), RepeatMode.Reverse), label = "pb")
     val bgColor     = when { isSuccess -> Color(0xCC004D22); isPairing -> Color(0xCC0E2E16); else -> Surface1 }
     val borderColor = when { isSuccess -> AccentGreen; isPairing -> pulseBorder; else -> Color(0x22FFFFFF) }
+    val shortCode = when (posCode) {
+        0 -> stringResource(R.string.pairing_tire_short_fl)
+        1 -> stringResource(R.string.pairing_tire_short_fr)
+        16 -> stringResource(R.string.pairing_tire_short_rl)
+        else -> stringResource(R.string.pairing_tire_short_rr)
+    }
     Card(
         modifier = modifier.fillMaxWidth().height(120.dp),
         colors = CardDefaults.cardColors(containerColor = bgColor),
@@ -216,23 +231,24 @@ private fun PairingCard(
                     fontSize = 13.sp, fontWeight = FontWeight.ExtraBold,
                     modifier = Modifier.padding(horizontal = 12.dp, vertical = 4.dp))
             }
-            Text(label, fontSize = 14.sp, fontWeight = FontWeight.SemiBold,
+            Text(tireLabel(name), fontSize = 14.sp, fontWeight = FontWeight.SemiBold,
                 color = Color(0xFFCCCCDD), textAlign = TextAlign.Center)
             if (isPairing) {
                 val elapsed = 120 - (state as PairingState.Pairing).timeRemainingSec
                 LinearProgressIndicator(
-                    progress = (elapsed / 120f).coerceIn(0f, 1f),
+                    progress = { (elapsed / 120f).coerceIn(0f, 1f) },
                     color = AccentGreen, trackColor = Color(0x33FFFFFF),
                     modifier = Modifier.fillMaxWidth(0.85f).height(4.dp))
             }
             val statusText = when {
-                isSuccess -> "✅ Paired!"
+                isSuccess -> stringResource(R.string.pairing_paired)
                 isPairing -> {
                     val p = state as PairingState.Pairing
-                    val stepTxt = if (p.step == PairingStep.WAITING_FOR_DROP) "Unscrew…" else "Screw back…"
-                    "${p.timeRemainingSec}s — $stepTxt"
+                    val stepTxt = if (p.step == PairingStep.WAITING_FOR_DROP) stringResource(R.string.pairing_unscrew)
+                                  else stringResource(R.string.pairing_screw_back)
+                    stringResource(R.string.pairing_progress, p.timeRemainingSec, stepTxt)
                 }
-                else -> "Tap to pair"
+                else -> stringResource(R.string.pairing_tap_to_pair)
             }
             val statusColor = when { isSuccess -> AccentGreen; isPairing -> AccentGreen; else -> Color(0xFF6666AA) }
             Text(statusText, fontSize = 12.sp, color = statusColor, textAlign = TextAlign.Center)

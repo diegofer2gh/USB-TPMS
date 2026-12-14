@@ -2,7 +2,7 @@ package com.example.tpms.update
 
 import org.json.JSONObject
 
-/** What the app needs to know about a newer release published on Gitea. */
+/** What the app needs to know about a newer release published on GitHub. */
 data class UpdateInfo(
     /** From update.json; -1 when the release has no manifest (then [versionName] is compared). */
     val versionCode: Int,
@@ -19,7 +19,7 @@ data class UpdateInfo(
 
 data class ReleaseAsset(val name: String, val url: String, val size: Long)
 
-data class GiteaRelease(
+data class GitHubRelease(
     val tag: String,
     val name: String,
     val body: String,
@@ -42,7 +42,7 @@ data class UpdateManifest(
 /** Pure parsing / comparison logic, kept free of Android APIs so it is unit-testable. */
 object ReleaseParser {
 
-    fun parseRelease(json: String): GiteaRelease {
+    fun parseRelease(json: String): GitHubRelease {
         val o = JSONObject(json)
         val assetsJson = o.optJSONArray("assets")
         val assets = buildList {
@@ -57,7 +57,7 @@ object ReleaseParser {
                 }
             }
         }
-        return GiteaRelease(
+        return GitHubRelease(
             tag = o.optString("tag_name"),
             name = o.optString("name"),
             body = o.optString("body"),
@@ -78,7 +78,7 @@ object ReleaseParser {
     }
 
     /** Combines a release and its (optional) manifest; null when the release carries no APK. */
-    fun buildUpdateInfo(release: GiteaRelease, manifest: UpdateManifest?): UpdateInfo? {
+    fun buildUpdateInfo(release: GitHubRelease, manifest: UpdateManifest?): UpdateInfo? {
         val apk = manifest?.apk?.let { name -> release.assets.firstOrNull { it.name == name } }
             ?: release.assets.firstOrNull { it.name.endsWith(".apk", ignoreCase = true) }
             ?: return null
@@ -110,7 +110,7 @@ object ReleaseParser {
         return 0
     }
 
-    /** Release notes are Markdown on Gitea; show them as readable plain text. */
+    /** Release notes are Markdown on GitHub; show them as readable plain text. */
     fun plainNotes(markdown: String): String =
         markdown.lines().joinToString("\n") { line ->
             line.replace(Regex("^\\s*#{1,6}\\s*"), "")

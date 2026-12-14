@@ -24,6 +24,8 @@ import android.util.Log
 import androidx.core.app.NotificationCompat
 import com.hoho.android.usbserial.driver.UsbSerialPort
 import com.hoho.android.usbserial.driver.UsbSerialProber
+import com.example.tpms.i18n.TireNames
+import com.example.tpms.i18n.tireLabel
 import kotlinx.coroutines.*
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.combine
@@ -132,7 +134,9 @@ class TpmsService : Service() {
             registerReceiver(usbPermissionReceiver, IntentFilter(ACTION_USB_PERMISSION), Context.RECEIVER_NOT_EXPORTED)
             registerReceiver(usbAttachReceiver, attachFilter, Context.RECEIVER_NOT_EXPORTED)
         } else {
+            @Suppress("UnspecifiedRegisterReceiverFlag")
             registerReceiver(usbPermissionReceiver, IntentFilter(ACTION_USB_PERMISSION))
+            @Suppress("UnspecifiedRegisterReceiverFlag")
             registerReceiver(usbAttachReceiver, attachFilter)
         }
 
@@ -360,10 +364,10 @@ class TpmsService : Service() {
         }
 
         val tires = listOf(
-            "Front Left"  to state.frontLeft,
-            "Front Right" to state.frontRight,
-            "Rear Left"   to state.rearLeft,
-            "Rear Right"  to state.rearRight
+            TireNames.FRONT_LEFT  to state.frontLeft,
+            TireNames.FRONT_RIGHT to state.frontRight,
+            TireNames.REAR_LEFT   to state.rearLeft,
+            TireNames.REAR_RIGHT  to state.rearRight
         )
 
         val lowPsi        = TpmsManager.lowPressurePsi.value
@@ -388,10 +392,10 @@ class TpmsService : Service() {
 
             // 1. Skip sensor if it is currently in pairing mode
             val positionCode = when (name) {
-                "Front Left" -> 0
-                "Front Right" -> 1
-                "Rear Left" -> 16
-                "Rear Right" -> 17
+                TireNames.FRONT_LEFT -> 0
+                TireNames.FRONT_RIGHT -> 1
+                TireNames.REAR_LEFT -> 16
+                TireNames.REAR_RIGHT -> 17
                 else -> -1
             }
             if (pairingPositionCode != null && pairingPositionCode == positionCode) {
@@ -413,25 +417,25 @@ class TpmsService : Service() {
             // 1. Fast Leak / Hardware Error Alarm (0x08 bitmask) - highest safety priority
             if ((tire.status and 0x08) != 0) {
                 tireAlarmKey = "$name:FastLeak"
-                tireAlarmMsg = "$name Fast Leak / Error!"
+                tireAlarmMsg = getString(R.string.alarm_fast_leak, tireLabel(name))
             }
             // 2. Low Pressure Alarm
             else if (tire.pressurePsi < lowPsi) {
                 tireAlarmKey = "$name:Low"
-                tireAlarmMsg = if (useBar) "$name Low: ${"%.2f".format(tire.pressurePsi / 14.5038f)} Bar"
-                               else        "$name Low: ${"%.1f".format(tire.pressurePsi)} PSI"
+                tireAlarmMsg = if (useBar) getString(R.string.alarm_low_bar, tireLabel(name), tire.pressurePsi / 14.5038)
+                               else        getString(R.string.alarm_low_psi, tireLabel(name), tire.pressurePsi)
             }
             // 3. High Pressure Alarm
             else if (tire.pressurePsi > highPsi) {
                 tireAlarmKey = "$name:High"
-                tireAlarmMsg = if (useBar) "$name High: ${"%.2f".format(tire.pressurePsi / 14.5038f)} Bar"
-                               else        "$name High: ${"%.1f".format(tire.pressurePsi)} PSI"
+                tireAlarmMsg = if (useBar) getString(R.string.alarm_high_bar, tireLabel(name), tire.pressurePsi / 14.5038)
+                               else        getString(R.string.alarm_high_psi, tireLabel(name), tire.pressurePsi)
             }
             // 4. High Temperature Alarm (respects useFahrenheit)
             else if (tire.temperatureC > highTmp) {
                 tireAlarmKey = "$name:Temp"
-                tireAlarmMsg = if (useFahrenheit) "$name Temp High: ${Math.round(tire.temperatureC * 9f / 5f + 32f)}°F"
-                               else               "$name Temp High: ${tire.temperatureC}°C"
+                tireAlarmMsg = if (useFahrenheit) getString(R.string.alarm_temp_fahrenheit, tireLabel(name), Math.round(tire.temperatureC * 9f / 5f + 32f))
+                               else               getString(R.string.alarm_temp_celsius, tireLabel(name), tire.temperatureC)
             }
             // 5. Slow Leak Alarm
             else {
@@ -451,20 +455,20 @@ class TpmsService : Service() {
                 }
                 if (hasSlowLeak) {
                     tireAlarmKey = "$name:SlowLeak"
-                    tireAlarmMsg = if (useBar) "$name Slow Leak! ${"%.2f".format(tire.pressurePsi / 14.5038f)} Bar"
-                                   else        "$name Slow Leak! ${"%.1f".format(tire.pressurePsi)} PSI"
+                    tireAlarmMsg = if (useBar) getString(R.string.alarm_slow_leak_bar, tireLabel(name), tire.pressurePsi / 14.5038)
+                                   else        getString(R.string.alarm_slow_leak_psi, tireLabel(name), tire.pressurePsi)
                 }
                 // 6. Low Battery Alarm
                 else if (tire.isLowBattery) {
                     tireAlarmKey = "$name:Batt"
-                    tireAlarmMsg = "$name Sensor Battery Low"
+                    tireAlarmMsg = getString(R.string.alarm_low_battery, tireLabel(name))
                 }
                 // 7. Offline / Signal Lost Alarm (only when USB is connected and this specific sensor dropped)
                 else {
                     val ageMs = now - tire.lastUpdatedMs
                     if (ageMs > OFFLINE_ALARM_MS) {
                         tireAlarmKey = "$name:Offline"
-                        tireAlarmMsg = "$name Sensor Offline — no signal for ${ageMs / 1000}s"
+                        tireAlarmMsg = getString(R.string.alarm_offline, tireLabel(name), ageMs / 1000)
                     }
                 }
             }
@@ -726,15 +730,15 @@ class TpmsService : Service() {
             
             // Standard persistent notification channel (silent/minimized)
             val ch = NotificationChannel(
-                "TPMS_CHANNEL", "TPMS Monitoring", NotificationManager.IMPORTANCE_LOW
-            ).apply { description = "Monitors USB TPMS sensors in the background" }
+                "TPMS_CHANNEL", getString(R.string.channel_monitoring), NotificationManager.IMPORTANCE_LOW
+            ).apply { description = getString(R.string.channel_monitoring_desc) }
             nm.createNotificationChannel(ch)
 
             // Dedicated alert channel with high importance so heads-up banners & fullScreenIntent work
             val alertCh = NotificationChannel(
-                "TPMS_ALERT_CHANNEL", "TPMS Alerts", NotificationManager.IMPORTANCE_HIGH
+                "TPMS_ALERT_CHANNEL", getString(R.string.channel_alerts), NotificationManager.IMPORTANCE_HIGH
             ).apply {
-                description = "Critical TPMS tire pressure and temperature alarms"
+                description = getString(R.string.channel_alerts_desc)
                 enableVibration(true)
             }
             nm.createNotificationChannel(alertCh)
@@ -761,7 +765,7 @@ class TpmsService : Service() {
         builder.setContentIntent(appPi)
 
         if (alertMsg != null && alertKey != null) {
-            builder.setContentTitle("⚠️ TPMS Alert!")
+            builder.setContentTitle(getString(R.string.notif_alert_title))
                 .setContentText(alertMsg)
                 .setPriority(NotificationCompat.PRIORITY_HIGH)
                 .setCategory(NotificationCompat.CATEGORY_ALARM)
@@ -788,10 +792,10 @@ class TpmsService : Service() {
                 putExtra("ALARM_KEY", alertKey)
             }
             val snoozePi = PendingIntent.getService(this, 101, snoozeIntent, flags)
-            builder.addAction(android.R.drawable.ic_lock_silent_mode, "Snooze 10 Min", snoozePi)
+            builder.addAction(android.R.drawable.ic_lock_silent_mode, getString(R.string.notif_snooze_action), snoozePi)
         } else {
-            builder.setContentTitle("TPMS Monitoring Active")
-                .setContentText("Monitoring tire pressure in background…")
+            builder.setContentTitle(getString(R.string.notif_monitoring_title))
+                .setContentText(getString(R.string.notif_monitoring_text))
                 .setPriority(NotificationCompat.PRIORITY_LOW)
         }
 

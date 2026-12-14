@@ -7,7 +7,7 @@ class ReleaseParserTest {
 
     private val releaseJson = """
         {"tag_name":"v1.13","name":"Deelife TPMS v1.13","body":"### Fixes\n- **Faster** pairing\n- `USB` retry",
-         "html_url":"https://git.vhelectronics.com/vhadmin/Deelife-TPMS/releases/tag/v1.13",
+         "html_url":"https://github.com/diegofer2gh/USB-TPMS/releases/tag/v1.13",
          "assets":[
            {"name":"update.json","size":150,"browser_download_url":"https://example/update.json"},
            {"name":"Deelife-TPMS-v1.13.apk","size":10028237,"browser_download_url":"https://example/Deelife-TPMS-v1.13.apk"}
@@ -15,7 +15,7 @@ class ReleaseParserTest {
     """.trimIndent()
 
     @Test
-    fun parsesGiteaRelease() {
+    fun parsesGitHubRelease() {
         val r = ReleaseParser.parseRelease(releaseJson)
         assertEquals("v1.13", r.tag)
         assertEquals(2, r.assets.size)

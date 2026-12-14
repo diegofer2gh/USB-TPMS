@@ -1,3 +1,182 @@
 <resources>
-    <string name="app_name">TPMS</string>
+    <string name="app_name" translatable="false">TPMS</string>
+
+    <!-- Dashboard -->
+    <string name="dashboard_title">🚗  Vehicle TPMS</string>
+    <string name="usb_connected">● USB Connected</string>
+    <string name="usb_waiting">○ Waiting for USB</string>
+    <string name="action_id_study">ID Study 🔔</string>
+    <string name="action_settings">Settings ⚙️</string>
+
+    <!-- Tyre names -->
+    <string name="tire_front_left">Front Left</string>
+    <string name="tire_front_right">Front Right</string>
+    <string name="tire_rear_left">Rear Left</string>
+    <string name="tire_rear_right">Rear Right</string>
+
+    <!-- Readings -->
+    <string name="pressure_bar">%1$.2f Bar</string>
+    <string name="pressure_psi">%1$.1f PSI</string>
+    <string name="temp_celsius">%1$d °C</string>
+    <string name="temp_fahrenheit">%1$d °F</string>
+
+    <!-- Tyre card status -->
+    <string name="status_normal">✓ Normal</string>
+    <string name="status_signal_lost">⚠ Signal Lost</string>
+    <string name="status_low_pressure">⬇ Low Pres</string>
+    <string name="status_high_pressure">⬆ High Pres</string>
+    <string name="status_hot">🔥 Hot!</string>
+    <string name="status_fast_leak">⚡ Fast Leak!</string>
+    <string name="status_slow_leak">🐢 Slow Leak</string>
+    <string name="status_low_battery">🪫 Low Batt</string>
+
+    <!-- Sensor diagnostics -->
+    <string name="diag_offline">Offline</string>
+    <string name="diag_signal_drop">Signal Drop</string>
+    <string name="diag_idle">Idle</string>
+    <string name="diag_running">Running</string>
+    <string name="age_live">live</string>
+    <string name="age_seconds">%1$ds</string>
+    <string name="age_minutes">%1$dm</string>
+    <string name="searching">Searching…</string>
+
+    <!-- Snooze -->
+    <string name="snooze_restart">snoozed (Restart)</string>
+    <string name="snooze_minutes">snoozed %1$dm</string>
+    <string name="snooze_title">⏱ Snooze — %1$s</string>
+    <string name="snooze_subtitle">Select snooze duration.</string>
+    <string name="snooze_unsnooze">🔔 Un-snooze / Resume Alerts</string>
+    <string name="snooze_10_min">Snooze 10 Min ⏱</string>
+    <string name="snooze_30_min">Snooze 30 Min ⏱</string>
+    <string name="snooze_until_restart">Snooze Until Restart 🔄</string>
+    <string name="close">Close</string>
+
+    <!-- Settings -->
+    <string name="settings_title">⚙️ Settings</string>
+    <string name="section_display">📺  Display</string>
+    <string name="section_alarm_sound">🎵  Alarm Sound</string>
+    <string name="section_calibration">📐  Sensor Calibration</string>
+    <string name="section_updates">🔄  App Updates</string>
+    <string name="section_thresholds">🔔  Alarm Thresholds</string>
+    <string name="pressure_unit">Pressure Unit</string>
+    <string name="unit_bar">BAR</string>
+    <string name="unit_psi">PSI</string>
+    <string name="temperature_unit">Temperature Unit</string>
+    <string name="unit_fahrenheit">Fahrenheit (°F)</string>
+    <string name="unit_celsius">Celsius (°C)</string>
+    <string name="current_sound">Current Sound</string>
+    <string name="default_system_alarm">Default System Alarm</string>
+    <string name="unknown_sound">Unknown Sound</string>
+    <string name="select_sound">Select Sound 🎵</string>
+    <string name="select_alarm_sound_title">Select Alarm Sound</string>
+    <string name="high_pressure_bar">High Pressure (BAR)</string>
+    <string name="high_pressure_psi">High Pressure (PSI)</string>
+    <string name="low_pressure_bar">Low Pressure (BAR)</string>
+    <string name="low_pressure_psi">Low Pressure (PSI)</string>
+    <string name="high_temp_celsius">High Temperature (°C)</string>
+    <string name="high_temp_fahrenheit">High Temperature (°F)</string>
+    <string name="reset_defaults">Reset Defaults</string>
+    <string name="test_alarm">Test Alarm 🔊</string>
+    <string name="stop">Stop 🛑</string>
+    <string name="return_to_dashboard">← Return to Dashboard</string>
+    <string name="display_value_bar">%1$.1f Bar</string>
+    <string name="display_value_psi">%1$d PSI</string>
+    <string name="display_value_celsius">%1$d °C</string>
+    <string name="display_value_fahrenheit">%1$d °F</string>
+    <string name="calibration_value_bar">%1$s: %2$s%3$.2f Bar</string>
+    <string name="calibration_value_psi">%1$s: %2$s%3$.1f PSI</string>
+
+    <!-- Pairing -->
+    <string name="pairing_title">🔔 Sensor Pairing</string>
+    <string name="pairing_idle">Tap a tyre position below to begin.</string>
+    <string name="pairing_step_drop">Step 1: Unscrew the valve sensor briefly.</string>
+    <string name="pairing_step_rise">Step 2: Screw the sensor back on tightly.</string>
+    <string name="pairing_complete">Pairing complete! Sensor registered.</string>
+    <string name="pairing_tap_to_pair">Tap to pair</string>
+    <string name="pairing_paired">✅ Paired!</string>
+    <string name="pairing_unscrew">Unscrew…</string>
+    <string name="pairing_screw_back">Screw back…</string>
+    <string name="pairing_progress">%1$ds — %2$s</string>
+    <string name="pairing_tire_short_fl">FL</string>
+    <string name="pairing_tire_short_fr">FR</string>
+    <string name="pairing_tire_short_rl">RL</string>
+    <string name="pairing_tire_short_rr">RR</string>
+
+    <!-- In-app updates -->
+    <string name="update_available">🔄  Update available</string>
+    <string name="update_versions">Installed v%1$s  →  New v%2$s%3$s</string>
+    <string name="update_size"> · %1$.1f MB</string>
+    <string name="downloading_progress">Downloading… %1$d%%</string>
+    <string name="downloading">Downloading…</string>
+    <string name="install_confirm">Confirm the installation in the Android dialog. Monitoring restarts automatically.</string>
+    <string name="needs_install_permission">Android needs permission for TPMS to install updates. Tap \"Allow\", enable \"Allow from this source\", then press Back to return here.</string>
+    <string name="update_pauses">Tyre monitoring pauses for a few seconds while the update installs and then restarts automatically.</string>
+    <string name="btn_cancel">Cancel</string>
+    <string name="btn_hide">Hide</string>
+    <string name="btn_later">Later</string>
+    <string name="btn_allow">Allow</string>
+    <string name="btn_release_page">Release page</string>
+    <string name="btn_retry">Retry</string>
+    <string name="btn_skip_version">Skip version</string>
+    <string name="btn_update_now">Update now</string>
+    <string name="installed_version">Installed Version</string>
+    <string name="version_with_build">v%1$s (build %2$d)</string>
+    <string name="auto_check">Auto-check</string>
+    <string name="update_status_idle">Updates come from GitHub</string>
+    <string name="update_status_checking">Checking for updates…</string>
+    <string name="update_status_uptodate">✓ You have the latest version</string>
+    <string name="update_status_available">v%1$s is available</string>
+    <string name="update_status_downloading">Downloading v%1$s…</string>
+    <string name="update_status_downloading_pct">Downloading v%1$s… %2$d%%</string>
+    <string name="update_status_needs_permission">Waiting for install permission</string>
+    <string name="update_status_installing">Installing v%1$s…</string>
+    <string name="btn_show_update">Show Update ⬇</string>
+    <string name="btn_check_updates">Check for Updates 🔄</string>
+
+    <!-- Update manager messages -->
+    <string name="update_no_internet">No internet connection. Connect the head unit to Wi-Fi or a hotspot.</string>
+    <string name="update_check_failed">Update check failed: %1$s</string>
+    <string name="update_server_error">server returned HTTP %1$d</string>
+    <string name="update_http_error">HTTP %1$d for %2$s</string>
+    <string name="update_resume_failed">Download could not be resumed, please try again.</string>
+    <string name="update_download_http">Download failed: HTTP %1$d</string>
+    <string name="update_download_damaged">Downloaded file is damaged (size/checksum mismatch). Please try again.</string>
+    <string name="update_save_failed">Could not save the downloaded update.</string>
+    <string name="update_not_apk">Downloaded file is not a valid APK.</string>
+    <string name="update_wrong_app">Downloaded APK belongs to another app (%1$s).</string>
+    <string name="update_not_newer">Downloaded APK (build %1$d) is not newer than the installed build %2$d.</string>
+    <string name="update_failed">Update failed</string>
+    <string name="update_install_cancelled">Installation was cancelled.</string>
+    <string name="update_install_conflict">The installed app is signed with a different key. Uninstall it once, then install the new version from the release page.</string>
+    <string name="update_install_storage">Not enough storage space to install the update.</string>
+    <string name="update_install_failed">Installation failed: %1$s</string>
+    <string name="update_installer_unavailable">the system installer could not be opened</string>
+    <string name="update_error_code">error %1$d</string>
+
+    <!-- Service / notifications -->
+    <string name="channel_monitoring">TPMS Monitoring</string>
+    <string name="channel_monitoring_desc">Monitors USB TPMS sensors in the background</string>
+    <string name="channel_alerts">TPMS Alerts</string>
+    <string name="channel_alerts_desc">Critical TPMS tire pressure and temperature alarms</string>
+    <string name="notif_alert_title">⚠️ TPMS Alert!</string>
+    <string name="notif_monitoring_title">TPMS Monitoring Active</string>
+    <string name="notif_monitoring_text">Monitoring tire pressure in background…</string>
+    <string name="notif_snooze_action">Snooze 10 Min</string>
+
+    <!-- Alarm messages -->
+    <string name="alarm_fast_leak">%1$s Fast Leak / Error!</string>
+    <string name="alarm_low_bar">%1$s Low: %2$.2f Bar</string>
+    <string name="alarm_low_psi">%1$s Low: %2$.1f PSI</string>
+    <string name="alarm_high_bar">%1$s High: %2$.2f Bar</string>
+    <string name="alarm_high_psi">%1$s High: %2$.1f PSI</string>
+    <string name="alarm_temp_fahrenheit">%1$s Temp High: %2$d°F</string>
+    <string name="alarm_temp_celsius">%1$s Temp High: %2$d°C</string>
+    <string name="alarm_slow_leak_bar">%1$s Slow Leak! %2$.2f Bar</string>
+    <string name="alarm_slow_leak_psi">%1$s Slow Leak! %2$.1f PSI</string>
+    <string name="alarm_low_battery">%1$s Sensor Battery Low</string>
+    <string name="alarm_offline">%1$s Sensor Offline — no signal for %2$ds</string>
+
+    <!-- MainActivity toasts -->
+    <string name="toast_usb_permission_denied">USB permission denied. Cannot read TPMS data.</string>
+    <string name="toast_pairing_started">Pairing mode started for position %1$d. Mount sensor to pair.</string>
 </resources>

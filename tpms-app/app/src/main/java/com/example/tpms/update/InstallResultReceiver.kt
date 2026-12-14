@@ -32,7 +32,10 @@ class InstallResultReceiver : BroadcastReceiver() {
                     return
                 } catch (e: Exception) {
                     Log.e("InstallResultReceiver", "Cannot show install confirmation: ${e.message}")
-                    UpdateManager.onInstallResult(PackageInstaller.STATUS_FAILURE, "the system installer could not be opened")
+                    UpdateManager.onInstallResult(
+                        PackageInstaller.STATUS_FAILURE,
+                        context.getString(com.example.tpms.R.string.update_installer_unavailable)
+                    )
                     return
                 }
             }

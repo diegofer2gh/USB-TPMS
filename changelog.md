@@ -1,3 +1,11 @@
+# Changelog - v1.13 Screen fit & Spanish (2026-12-14)
+
+* **Screen fit for head units:** dashboard, settings and pairing screens now measure the real available height (`BoxWithConstraints`) and switch to a vertical scroll when the content does not fit, instead of clipping at the bottom. Added `windowInsetsPadding(WindowInsets.safeDrawing)` so the action row is not hidden behind the navigation bar.
+* **i18n:** all UI strings moved to resources. Added Spanish (Spain) in `res/values-es-rES/strings.xml`; English stays the default. `TireNames` keeps canonical tyre names / alarm keys stable so locale changes never break settings, snoozes or history.
+* **Standalone fork:** in-app updater now reads `https://api.github.com/repos/diegofer2gh/USB-TPMS/releases/latest`. `scripts/publish-release.sh` targets GitHub via `gh` and verifies the APK against this fork's own signing key (no dependency on the upstream Gitea key). Version 1.13 (13).
+
+---
+
 # Changelog - v1.12 In-App Updates (2026-09-26)
 
 * **New `update/` package:** `UpdateManager` (check / download / install), `ReleaseParser` (Gitea JSON, version compare), `InstallResultReceiver` (PackageInstaller results). UI is in `ui/UpdateUI.kt` (dialog + Settings card).

@@ -5,7 +5,9 @@ import androidx.compose.animation.core.*
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
@@ -23,6 +25,7 @@ import androidx.compose.ui.graphics.Paint
 import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
@@ -34,12 +37,21 @@ import com.example.tpms.R
 import com.example.tpms.TireData
 import com.example.tpms.TpmsManager
 import com.example.tpms.TpmsState
+import com.example.tpms.i18n.TireNames
+import com.example.tpms.i18n.tireLabel
 
 private val Surface0    = Color(0xFF0B0D14)
 private val Surface1    = Color(0xFF161A24)
 private val Surface2    = Color(0xFF1E2330)
 private val Accent      = Color(0xFF4A90FF)
 private val AccentGreen = Color(0xFF00E676)
+
+/**
+ * Below this height the fixed car diagram + 2x2 grid + action bar no longer fit on the
+ * small landscape screens used by Android head units, so the content is allowed to
+ * scroll instead of being clipped at the bottom.
+ */
+private val CompactDashboardHeight = 520.dp
 
 @Composable
 fun TpmsDashboard(state: TpmsState, onPairingClick: () -> Unit, onSettingsClick: () -> Unit) {
@@ -50,7 +62,7 @@ fun TpmsDashboard(state: TpmsState, onPairingClick: () -> Unit, onSettingsClick:
     val isConnected     by TpmsManager.isConnected.collectAsState()
     val activeAlarms    by TpmsManager.activeAlarms.collectAsState()
     var snoozeTireName by remember { mutableStateOf<String?>(null) }
-    
+
     var currentTime by remember { mutableStateOf(System.currentTimeMillis()) }
     LaunchedEffect(Unit) { while (true) { delay(1000); currentTime = System.currentTimeMillis() } }
 
@@ -63,16 +75,28 @@ fun TpmsDashboard(state: TpmsState, onPairingClick: () -> Unit, onSettingsClick:
     Box(
         modifier = Modifier.fillMaxSize()
             .background(Brush.radialGradient(listOf(Surface1, Surface0), radius = 1400f))
+            .windowInsetsPadding(WindowInsets.safeDrawing)
             .padding(horizontal = 12.dp, vertical = 8.dp)
     ) {
-        Column(modifier = Modifier.fillMaxSize(), horizontalAlignment = Alignment.CenterHorizontally) {
+        // Decide from the height we are actually given, not from the reported screen size:
+        // head units and multi-window setups often lie about screenHeightDp.
+        BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
+            val isCompact = maxHeight < CompactDashboardHeight
+            // On a compact screen the whole content scrolls; otherwise the tyre grid stretches
+            // to fill the available height so the cards keep their full size.
+            val contentModifier = if (isCompact) {
+                Modifier.fillMaxWidth().verticalScroll(rememberScrollState())
+            } else {
+                Modifier.fillMaxSize()
+            }
+            Column(modifier = contentModifier, horizontalAlignment = Alignment.CenterHorizontally) {
             Row(verticalAlignment = Alignment.CenterVertically,
                 modifier = Modifier.fillMaxWidth().padding(top = 4.dp, bottom = 8.dp)) {
-                Text(text = "🚗  Vehicle TPMS",
+                Text(text = stringResource(R.string.dashboard_title),
                     color = Color.White, fontSize = 20.sp, fontWeight = FontWeight.ExtraBold,
                     letterSpacing = 0.5.sp, modifier = Modifier.weight(1f))
                 val pillColor = if (isConnected) AccentGreen else Color(0xFFFFD600)
-                val pillText  = if (isConnected) "● USB Connected" else "○ Waiting for USB"
+                val pillText  = stringResource(if (isConnected) R.string.usb_connected else R.string.usb_waiting)
                 val pillT = rememberInfiniteTransition(label = "pill")
                 val pillAlpha by pillT.animateFloat(
                     initialValue = if (isConnected) 0.25f else 0.15f,
@@ -84,20 +108,21 @@ fun TpmsDashboard(state: TpmsState, onPairingClick: () -> Unit, onSettingsClick:
                         modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp))
                 }
             }
-            Box(modifier = Modifier.weight(1f).fillMaxWidth()) {
+            Box(modifier = if (isCompact) Modifier.fillMaxWidth().height(320.dp)
+                           else Modifier.weight(1f).fillMaxWidth()) {
                 Image(painter = painterResource(id = R.drawable.car_outline),
                     contentDescription = "Car outline",
                     modifier = Modifier.width(110.dp).fillMaxHeight(0.85f).align(Alignment.Center),
                     colorFilter = ColorFilter.tint(Accent.copy(alpha = 0.45f)))
                 Row(modifier = Modifier.fillMaxSize(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                     Column(modifier = Modifier.weight(1f).fillMaxHeight(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                        TireCard("Front Left",  state.frontLeft,  useBar, lowPressurePsi, highPressurePsi, highTempC, isVehicleMoving, currentTime, activeAlarms["Front Left"],  { if (it) snoozeTireName = "Front Left"  }, Modifier.weight(1f).fillMaxWidth())
-                        TireCard("Rear Left",   state.rearLeft,   useBar, lowPressurePsi, highPressurePsi, highTempC, isVehicleMoving, currentTime, activeAlarms["Rear Left"],   { if (it) snoozeTireName = "Rear Left"   }, Modifier.weight(1f).fillMaxWidth())
+                        TireCard(TireNames.FRONT_LEFT,  state.frontLeft,  useBar, lowPressurePsi, highPressurePsi, highTempC, isVehicleMoving, currentTime, activeAlarms[TireNames.FRONT_LEFT],  { if (it) snoozeTireName = TireNames.FRONT_LEFT  }, Modifier.weight(1f).fillMaxWidth())
+                        TireCard(TireNames.REAR_LEFT,   state.rearLeft,   useBar, lowPressurePsi, highPressurePsi, highTempC, isVehicleMoving, currentTime, activeAlarms[TireNames.REAR_LEFT],   { if (it) snoozeTireName = TireNames.REAR_LEFT   }, Modifier.weight(1f).fillMaxWidth())
                     }
                     Spacer(modifier = Modifier.width(114.dp))
                     Column(modifier = Modifier.weight(1f).fillMaxHeight(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                        TireCard("Front Right", state.frontRight, useBar, lowPressurePsi, highPressurePsi, highTempC, isVehicleMoving, currentTime, activeAlarms["Front Right"], { if (it) snoozeTireName = "Front Right" }, Modifier.weight(1f).fillMaxWidth())
-                        TireCard("Rear Right",  state.rearRight,  useBar, lowPressurePsi, highPressurePsi, highTempC, isVehicleMoving, currentTime, activeAlarms["Rear Right"],  { if (it) snoozeTireName = "Rear Right"  }, Modifier.weight(1f).fillMaxWidth())
+                        TireCard(TireNames.FRONT_RIGHT, state.frontRight, useBar, lowPressurePsi, highPressurePsi, highTempC, isVehicleMoving, currentTime, activeAlarms[TireNames.FRONT_RIGHT], { if (it) snoozeTireName = TireNames.FRONT_RIGHT }, Modifier.weight(1f).fillMaxWidth())
+                        TireCard(TireNames.REAR_RIGHT,  state.rearRight,  useBar, lowPressurePsi, highPressurePsi, highTempC, isVehicleMoving, currentTime, activeAlarms[TireNames.REAR_RIGHT],  { if (it) snoozeTireName = TireNames.REAR_RIGHT  }, Modifier.weight(1f).fillMaxWidth())
                     }
                 }
             }
@@ -105,12 +130,13 @@ fun TpmsDashboard(state: TpmsState, onPairingClick: () -> Unit, onSettingsClick:
                 horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 Button(onClick = onPairingClick, colors = ButtonDefaults.buttonColors(containerColor = Surface2),
                     shape = RoundedCornerShape(12.dp), modifier = Modifier.height(48.dp).weight(1f)) {
-                    Text("ID Study 🔔", color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
+                    Text(stringResource(R.string.action_id_study), color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
                 }
                 Button(onClick = onSettingsClick, colors = ButtonDefaults.buttonColors(containerColor = Surface2),
                     shape = RoundedCornerShape(12.dp), modifier = Modifier.height(48.dp).weight(1f)) {
-                    Text("Settings ⚙️", color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
+                    Text(stringResource(R.string.action_settings), color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
                 }
+            }
             }
         }
     }
@@ -121,13 +147,14 @@ fun TpmsDashboard(state: TpmsState, onPairingClick: () -> Unit, onSettingsClick:
 @Composable
 fun SnoozeBottomSheet(tireName: String, onDismiss: () -> Unit) {
     val sheetState = rememberModalBottomSheetState()
+    val label = tireLabel(tireName)
     ModalBottomSheet(onDismissRequest = onDismiss, sheetState = sheetState, containerColor = Surface2,
         dragHandle = { Box(Modifier.padding(vertical = 8.dp).width(40.dp).height(4.dp).background(Color(0x55FFFFFF), RoundedCornerShape(2.dp))) }
     ) {
         Column(modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp).padding(bottom = 28.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            Text("⏱ Snooze — $tireName", color = Color.White, fontSize = 17.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(bottom = 4.dp))
-            Text("Select snooze duration.", color = Color(0xFF9999BB), fontSize = 13.sp)
+            Text(stringResource(R.string.snooze_title, label), color = Color.White, fontSize = 17.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(bottom = 4.dp))
+            Text(stringResource(R.string.snooze_subtitle), color = Color(0xFF9999BB), fontSize = 13.sp)
             Spacer(modifier = Modifier.height(4.dp))
             val keys = listOf("$tireName:Low", "$tireName:High", "$tireName:Temp", "$tireName:Batt", "$tireName:SlowLeak", "$tireName:Offline")
             val isCurrentlySnoozed = keys.any { (TpmsManager.snoozedAlarms[it] ?: 0L) > System.currentTimeMillis() }
@@ -137,24 +164,24 @@ fun SnoozeBottomSheet(tireName: String, onDismiss: () -> Unit) {
                     colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF2E7D32)), shape = RoundedCornerShape(12.dp),
                     border = androidx.compose.foundation.BorderStroke(1.dp, AccentGreen),
                     modifier = Modifier.fillMaxWidth().height(48.dp)) {
-                    Text("🔔 Un-snooze / Resume Alerts", color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.Bold)
+                    Text(stringResource(R.string.snooze_unsnooze), color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.Bold)
                 }
             }
 
             listOf(
-                Triple("Snooze 10 Min ⏱", 10 * 60_000L, AccentGreen.copy(alpha = 0.18f)),
-                Triple("Snooze 30 Min ⏱", 30 * 60_000L, Accent.copy(alpha = 0.18f)),
-                Triple("Snooze Until Restart 🔄", Long.MAX_VALUE, Color(0xFFFF8C00).copy(alpha = 0.18f))
-            ).forEach { (label, duration, bg) ->
+                Triple(stringResource(R.string.snooze_10_min), 10 * 60_000L, AccentGreen.copy(alpha = 0.18f)),
+                Triple(stringResource(R.string.snooze_30_min), 30 * 60_000L, Accent.copy(alpha = 0.18f)),
+                Triple(stringResource(R.string.snooze_until_restart), Long.MAX_VALUE, Color(0xFFFF8C00).copy(alpha = 0.18f))
+            ).forEach { (buttonLabel, duration, bg) ->
                 Button(onClick = { TpmsManager.snoozeTireAlarms(tireName, duration); onDismiss() },
                     colors = ButtonDefaults.buttonColors(containerColor = bg), shape = RoundedCornerShape(12.dp),
                     border = androidx.compose.foundation.BorderStroke(1.dp, Color(0x33FFFFFF)),
                     modifier = Modifier.fillMaxWidth().height(48.dp)) {
-                    Text(label, color = Color.White, fontSize = 14.sp)
+                    Text(buttonLabel, color = Color.White, fontSize = 14.sp)
                 }
             }
             TextButton(onClick = onDismiss, modifier = Modifier.fillMaxWidth()) {
-                Text("Close", color = Color(0xFF9999AA), fontSize = 14.sp)
+                Text(stringResource(R.string.close), color = Color(0xFF9999AA), fontSize = 14.sp)
             }
         }
     }
@@ -224,16 +251,16 @@ fun TireCard(
         Column(modifier = Modifier.fillMaxSize().padding(horizontal = 10.dp, vertical = 8.dp),
             horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.SpaceEvenly) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.Center) {
-                Text(title, color = if (isStale) Color(0xFF777788) else Color(0xFFEEEEFF),
+                Text(tireLabel(title), color = if (isStale) Color(0xFF777788) else Color(0xFFEEEEFF),
                     fontSize = 14.sp, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center)
                 if (isStale) { Spacer(Modifier.width(4.dp)); Text("⚠", color = Color(0xFFFF8C00), fontSize = 13.sp) }
             }
             if (data != null) {
-                val pressStr = if (useBar) "${"%.2f".format(data.pressurePsi / 14.5038)} Bar${trendArrow(trend)}"
-                               else "${"%.1f".format(data.pressurePsi)} PSI${trendArrow(trend)}"
+                val pressStr = if (useBar) stringResource(R.string.pressure_bar, data.pressurePsi / 14.5038) + trendArrow(trend)
+                               else stringResource(R.string.pressure_psi, data.pressurePsi) + trendArrow(trend)
                 val useFahrenheit by TpmsManager.useFahrenheit.collectAsState()
-                val tempStr = if (useFahrenheit) "${Math.round(data.temperatureC * 9f / 5f + 32f)} °F"
-                              else "${data.temperatureC} °C"
+                val tempStr = if (useFahrenheit) stringResource(R.string.temp_fahrenheit, Math.round(data.temperatureC * 9f / 5f + 32f))
+                              else stringResource(R.string.temp_celsius, data.temperatureC)
 
                 Text(pressStr, color = if (isStale) pressColor.copy(alpha = 0.6f) else pressColor,
                     fontSize = 27.sp, fontWeight = FontWeight.Black, textAlign = TextAlign.Center)
@@ -241,14 +268,14 @@ fun TireCard(
                     color = if (isStale) tempColor(data.temperatureC).copy(alpha = 0.5f) else tempColor(data.temperatureC),
                     fontSize = 18.sp, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center)
                 val statusLabel = when {
-                    isStale                          -> "⚠ Signal Lost"
-                    alarmKey?.endsWith(":Low") == true -> "⬇ Low Pres"
-                    alarmKey?.endsWith(":High") == true -> "⬆ High Pres"
-                    alarmKey?.endsWith(":Temp") == true -> "🔥 Hot!"
-                    alarmKey?.endsWith(":FastLeak") == true -> "⚡ Fast Leak!"
-                    alarmKey?.endsWith(":SlowLeak") == true -> "🐢 Slow Leak"
-                    alarmKey?.endsWith(":Batt") == true -> "🪫 Low Batt"
-                    else                             -> "✓ Normal"
+                    isStale                            -> stringResource(R.string.status_signal_lost)
+                    alarmKey?.endsWith(":Low") == true -> stringResource(R.string.status_low_pressure)
+                    alarmKey?.endsWith(":High") == true -> stringResource(R.string.status_high_pressure)
+                    alarmKey?.endsWith(":Temp") == true -> stringResource(R.string.status_hot)
+                    alarmKey?.endsWith(":FastLeak") == true -> stringResource(R.string.status_fast_leak)
+                    alarmKey?.endsWith(":SlowLeak") == true -> stringResource(R.string.status_slow_leak)
+                    alarmKey?.endsWith(":Batt") == true -> stringResource(R.string.status_low_battery)
+                    else                               -> stringResource(R.string.status_normal)
                 }
                 val statusColor = when {
                     isStale               -> Color(0xFFFF8C00)
@@ -263,12 +290,19 @@ fun TireCard(
 
                 // Sensor state heuristics & age indicator (diagnostic dot)
                 val ageSec = ((currentTime - data.lastUpdatedMs) / 1000L).toInt()
-                val (diagLabel, diagColor, isBlinking) = when {
-                    ageSec > 300 -> Triple("Offline", Color(0xFF888899), false)
-                    ageSec >= 80 && isVehicleMoving -> Triple("Signal Drop", Color(0xFFFF3333), true)
-                    ageSec >= 80 -> Triple("Idle", Color(0xFFFFAA00), false)
-                    else -> Triple("Running", AccentGreen, false)
+                val diagLabel = when {
+                    ageSec > 300 -> stringResource(R.string.diag_offline)
+                    ageSec >= 80 && isVehicleMoving -> stringResource(R.string.diag_signal_drop)
+                    ageSec >= 80 -> stringResource(R.string.diag_idle)
+                    else -> stringResource(R.string.diag_running)
                 }
+                val diagColor = when {
+                    ageSec > 300 -> Color(0xFF888899)
+                    ageSec >= 80 && isVehicleMoving -> Color(0xFFFF3333)
+                    ageSec >= 80 -> Color(0xFFFFAA00)
+                    else -> AccentGreen
+                }
+                val isBlinking = ageSec >= 80 && isVehicleMoving && ageSec <= 300
 
                 val blinkingAlpha by inf.animateFloat(
                     initialValue = 0.3f, targetValue = 1f,
@@ -294,9 +328,9 @@ fun TireCard(
                     )
                     Spacer(modifier = Modifier.width(2.dp))
                     val ageText = when {
-                        ageSec < 5   -> "live"
-                        ageSec < 60  -> "${ageSec}s"
-                        else         -> "${ageSec / 60}m"
+                        ageSec < 5   -> stringResource(R.string.age_live)
+                        ageSec < 60  -> stringResource(R.string.age_seconds, ageSec)
+                        else         -> stringResource(R.string.age_minutes, ageSec / 60)
                     }
                     Text(
                         text = "($ageText)",
@@ -306,12 +340,12 @@ fun TireCard(
                 }
 
                 if (isSnoozed) {
-                    Text(if (minutesLeft < 0) "snoozed (Restart)" else "snoozed ${minutesLeft}m",
+                    Text(if (minutesLeft < 0) stringResource(R.string.snooze_restart) else stringResource(R.string.snooze_minutes, minutesLeft),
                         color = Color(0xFFFFD600), fontSize = 11.sp, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center)
                 }
             } else {
                 Text("⟳", color = Accent.copy(alpha = breathAlpha), fontSize = 26.sp, fontWeight = FontWeight.Bold)
-                Text("Searching…", color = Color(0xFF555577).copy(alpha = breathAlpha), fontSize = 13.sp)
+                Text(stringResource(R.string.searching), color = Color(0xFF555577).copy(alpha = breathAlpha), fontSize = 13.sp)
             }
         }
     }

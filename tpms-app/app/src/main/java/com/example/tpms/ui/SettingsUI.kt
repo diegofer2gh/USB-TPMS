@@ -23,9 +23,11 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.example.tpms.R
 import com.example.tpms.TpmsManager
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
@@ -43,6 +45,12 @@ private val Surface3    = Color(0xFF252A3A)
 private val Accent      = Color(0xFF4A90FF)
 private val AccentGreen = Color(0xFF00E676)
 
+/**
+ * Below this height the two-column settings layout does not fit on head-unit screens.
+ * In that case everything is stacked into one scrollable column instead of clipping.
+ */
+private val CompactSettingsHeight = 620.dp
+
 @Composable
 fun SettingsUI(onBack: () -> Unit) {
     val context      = LocalContext.current
@@ -53,13 +61,16 @@ fun SettingsUI(onBack: () -> Unit) {
     val alarmSoundUri by TpmsManager.alarmSoundUri.collectAsState()
     val isTesting    by TpmsManager.isTestingSound.collectAsState()
     DisposableEffect(Unit) { onDispose { TpmsManager.setTestingSound(false) } }
-    var soundName by remember { mutableStateOf("Default System Alarm") }
+    var soundName by remember { mutableStateOf("") }
+    val defaultSoundName = stringResource(R.string.default_system_alarm)
+    val unknownSoundName = stringResource(R.string.unknown_sound)
     LaunchedEffect(alarmSoundUri) {
         soundName = if (alarmSoundUri != null) {
-            try { RingtoneManager.getRingtone(context, Uri.parse(alarmSoundUri))?.getTitle(context) ?: "Unknown Sound" }
-            catch (_: Exception) { "Unknown Sound" }
-        } else "Default System Alarm"
+            try { RingtoneManager.getRingtone(context, Uri.parse(alarmSoundUri))?.getTitle(context) ?: unknownSoundName }
+            catch (_: Exception) { unknownSoundName }
+        } else defaultSoundName
     }
+    val soundPickerTitle = stringResource(R.string.select_alarm_sound_title)
     val soundPickerLauncher = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
         if (result.resultCode == Activity.RESULT_OK) {
             @Suppress("DEPRECATION")
@@ -73,140 +84,187 @@ fun SettingsUI(onBack: () -> Unit) {
     var thresholdsExpanded by remember { mutableStateOf(true) }
     var updatesExpanded by remember { mutableStateOf(true) }
 
-    Box(modifier = Modifier.fillMaxSize().background(Surface0).padding(16.dp)) {
-        Row(modifier = Modifier.fillMaxSize(), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-            Column(
-                modifier = Modifier.weight(1f).fillMaxHeight().verticalScroll(rememberScrollState()),
-                verticalArrangement = Arrangement.spacedBy(12.dp)
-            ) {
-                Text("⚙️ Settings", color = Color.White, fontSize = 22.sp,
-                    fontWeight = FontWeight.ExtraBold, modifier = Modifier.padding(bottom = 2.dp))
-                SettingsSectionHeader("📺  Display", displayExpanded) { displayExpanded = !displayExpanded }
-                if (displayExpanded) {
-                    val useFahrenheit by TpmsManager.useFahrenheit.collectAsState()
-                    Column(modifier = Modifier.fillMaxWidth().background(Surface1, RoundedCornerShape(12.dp)).padding(12.dp)) {
-                        Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
-                            Column(modifier = Modifier.weight(1f)) {
-                                Text("Pressure Unit", color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.Medium)
-                                Text(if (useBar) "BAR" else "PSI", color = Accent, fontSize = 12.sp, fontWeight = FontWeight.Bold)
-                            }
-                            Switch(checked = useBar, onCheckedChange = { TpmsManager.setUseBar(it) },
-                                colors = SwitchDefaults.colors(checkedThumbColor = AccentGreen, checkedTrackColor = AccentGreen.copy(alpha = 0.4f)))
-                        }
-                        Spacer(modifier = Modifier.height(10.dp))
-                        HorizontalDivider(color = Color(0x11FFFFFF))
-                        Spacer(modifier = Modifier.height(10.dp))
-                        Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
-                            Column(modifier = Modifier.weight(1f)) {
-                                Text("Temperature Unit", color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.Medium)
-                                Text(if (useFahrenheit) "Fahrenheit (°F)" else "Celsius (°C)", color = Accent, fontSize = 12.sp, fontWeight = FontWeight.Bold)
-                            }
-                            Switch(checked = useFahrenheit, onCheckedChange = { TpmsManager.setUseFahrenheit(it) },
-                                colors = SwitchDefaults.colors(checkedThumbColor = AccentGreen, checkedTrackColor = AccentGreen.copy(alpha = 0.4f)))
-                        }
+    val displaySection: @Composable ColumnScope.() -> Unit = {
+        SettingsSectionHeader(stringResource(R.string.section_display), displayExpanded) { displayExpanded = !displayExpanded }
+        if (displayExpanded) {
+            val useFahrenheit by TpmsManager.useFahrenheit.collectAsState()
+            Column(modifier = Modifier.fillMaxWidth().background(Surface1, RoundedCornerShape(12.dp)).padding(12.dp)) {
+                Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(stringResource(R.string.pressure_unit), color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.Medium)
+                        Text(stringResource(if (useBar) R.string.unit_bar else R.string.unit_psi), color = Accent, fontSize = 12.sp, fontWeight = FontWeight.Bold)
                     }
+                    Switch(checked = useBar, onCheckedChange = { TpmsManager.setUseBar(it) },
+                        colors = SwitchDefaults.colors(checkedThumbColor = AccentGreen, checkedTrackColor = AccentGreen.copy(alpha = 0.4f)))
                 }
-                SettingsSectionHeader("🎵  Alarm Sound", soundExpanded) { soundExpanded = !soundExpanded }
-                if (soundExpanded) {
-                    Column(modifier = Modifier.fillMaxWidth().background(Surface1, RoundedCornerShape(12.dp)).padding(12.dp),
-                        verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Text("Current Sound", color = Color(0xFF9999AA), fontSize = 12.sp)
-                        Text(soundName, color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.Bold, maxLines = 1)
-                        Button(
-                            onClick = {
-                                val intent = Intent(RingtoneManager.ACTION_RINGTONE_PICKER).apply {
-                                    putExtra(RingtoneManager.EXTRA_RINGTONE_TYPE, RingtoneManager.TYPE_ALARM or RingtoneManager.TYPE_NOTIFICATION)
-                                    putExtra(RingtoneManager.EXTRA_RINGTONE_TITLE, "Select Alarm Sound")
-                                    putExtra(RingtoneManager.EXTRA_RINGTONE_SHOW_DEFAULT, true)
-                                    putExtra(RingtoneManager.EXTRA_RINGTONE_SHOW_SILENT, false)
-                                    alarmSoundUri?.let { putExtra(RingtoneManager.EXTRA_RINGTONE_EXISTING_URI, Uri.parse(it)) }
-                                }
-                                soundPickerLauncher.launch(intent)
-                            },
-                            colors = ButtonDefaults.buttonColors(containerColor = Surface3),
-                            shape = RoundedCornerShape(8.dp),
-                            modifier = Modifier.fillMaxWidth().height(36.dp),
-                            contentPadding = PaddingValues(0.dp)
-                        ) { Text("Select Sound 🎵", color = Color.White, fontSize = 13.sp) }
+                Spacer(modifier = Modifier.height(10.dp))
+                HorizontalDivider(color = Color(0x11FFFFFF))
+                Spacer(modifier = Modifier.height(10.dp))
+                Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(stringResource(R.string.temperature_unit), color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.Medium)
+                        Text(stringResource(if (useFahrenheit) R.string.unit_fahrenheit else R.string.unit_celsius), color = Accent, fontSize = 12.sp, fontWeight = FontWeight.Bold)
                     }
-                }
-                SettingsSectionHeader("📐  Sensor Calibration", calibrationExpanded) { calibrationExpanded = !calibrationExpanded }
-                if (calibrationExpanded) {
-                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                            CalibrationItem("FL", 0, useBar)
-                            CalibrationItem("RL", 16, useBar)
-                        }
-                        Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                            CalibrationItem("FR", 1, useBar)
-                            CalibrationItem("RR", 17, useBar)
-                        }
-                    }
-                }
-                SettingsSectionHeader("🔄  App Updates", updatesExpanded) { updatesExpanded = !updatesExpanded }
-                if (updatesExpanded) {
-                    UpdateSettingsCard()
-                }
-            }
-            Column(
-                modifier = Modifier.weight(1.2f).fillMaxHeight()
-                    .padding(bottom = 60.dp).verticalScroll(rememberScrollState()),
-                verticalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
-                SettingsSectionHeader("🔔  Alarm Thresholds", thresholdsExpanded) { thresholdsExpanded = !thresholdsExpanded }
-                if (thresholdsExpanded) {
-                    SettingStepper(
-                        title = if (useBar) "High Pressure (BAR)" else "High Pressure (PSI)",
-                        value = highPressure, useBar = useBar, isPressure = true,
-                        minVal = 35f, maxVal = 60f, step = 1f,
-                        onValueChange = { TpmsManager.setHighPressurePsi(it) }
-                    )
-                    SettingStepper(
-                        title = if (useBar) "Low Pressure (BAR)" else "Low Pressure (PSI)",
-                        value = lowPressure, useBar = useBar, isPressure = true,
-                        minVal = 15f, maxVal = 35f, step = 1f,
-                        onValueChange = { TpmsManager.setLowPressurePsi(it) }
-                    )
-                    val useFahrenheit by TpmsManager.useFahrenheit.collectAsState()
-                    SettingStepper(
-                        title = if (useFahrenheit) "High Temperature (°F)" else "High Temperature (°C)",
-                        value = highTemp.toFloat(), useBar = false, isPressure = false,
-                        minVal = 0f, maxVal = 80f, step = 1f,
-                        onValueChange = { TpmsManager.setHighTempC(Math.round(it)) }
-                    )
-                }
-                Spacer(modifier = Modifier.height(4.dp))
-                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Button(
-                        onClick = {
-                            TpmsManager.setUseBar(true)
-                            TpmsManager.setUseFahrenheit(false)
-                            TpmsManager.setHighPressurePsi(45f)
-                            TpmsManager.setLowPressurePsi(28f)
-                            TpmsManager.setHighTempC(65)
-                            TpmsManager.setAlarmSoundUri(null)
-                            TpmsManager.resetCalibration()
-                        },
-                        colors = ButtonDefaults.buttonColors(containerColor = Surface3),
-                        shape = RoundedCornerShape(12.dp), modifier = Modifier.weight(1f).height(44.dp),
-                        contentPadding = PaddingValues(0.dp)
-                    ) { Text("Reset Defaults", color = Color.White, fontSize = 13.sp) }
-                    Button(
-                        onClick = { TpmsManager.setTestingSound(!isTesting) },
-                        colors = ButtonDefaults.buttonColors(
-                            containerColor = if (isTesting) Color(0xFFC62828) else Surface3),
-                        shape = RoundedCornerShape(12.dp), modifier = Modifier.weight(1f).height(44.dp),
-                        contentPadding = PaddingValues(0.dp)
-                    ) { Text(if (isTesting) "Stop 🛑" else "Test Alarm 🔊", color = Color.White, fontSize = 13.sp) }
+                    Switch(checked = useFahrenheit, onCheckedChange = { TpmsManager.setUseFahrenheit(it) },
+                        colors = SwitchDefaults.colors(checkedThumbColor = AccentGreen, checkedTrackColor = AccentGreen.copy(alpha = 0.4f)))
                 }
             }
         }
-        Button(
-            onClick = onBack,
-            colors = ButtonDefaults.buttonColors(containerColor = Surface2),
-            shape = RoundedCornerShape(12.dp),
-            modifier = Modifier.align(Alignment.BottomEnd).width(220.dp).height(48.dp)
-        ) { Text("← Return to Dashboard", color = Color.White, fontSize = 15.sp) }
+    }
+
+    val soundSection: @Composable ColumnScope.() -> Unit = {
+        SettingsSectionHeader(stringResource(R.string.section_alarm_sound), soundExpanded) { soundExpanded = !soundExpanded }
+        if (soundExpanded) {
+            Column(modifier = Modifier.fillMaxWidth().background(Surface1, RoundedCornerShape(12.dp)).padding(12.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text(stringResource(R.string.current_sound), color = Color(0xFF9999AA), fontSize = 12.sp)
+                Text(soundName, color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.Bold, maxLines = 1)
+                Button(
+                    onClick = {
+                        val intent = Intent(RingtoneManager.ACTION_RINGTONE_PICKER).apply {
+                            putExtra(RingtoneManager.EXTRA_RINGTONE_TYPE, RingtoneManager.TYPE_ALARM or RingtoneManager.TYPE_NOTIFICATION)
+                            putExtra(RingtoneManager.EXTRA_RINGTONE_TITLE, soundPickerTitle)
+                            putExtra(RingtoneManager.EXTRA_RINGTONE_SHOW_DEFAULT, true)
+                            putExtra(RingtoneManager.EXTRA_RINGTONE_SHOW_SILENT, false)
+                            alarmSoundUri?.let { putExtra(RingtoneManager.EXTRA_RINGTONE_EXISTING_URI, Uri.parse(it)) }
+                        }
+                        soundPickerLauncher.launch(intent)
+                    },
+                    colors = ButtonDefaults.buttonColors(containerColor = Surface3),
+                    shape = RoundedCornerShape(8.dp),
+                    modifier = Modifier.fillMaxWidth().height(36.dp),
+                    contentPadding = PaddingValues(0.dp)
+                ) { Text(stringResource(R.string.select_sound), color = Color.White, fontSize = 13.sp) }
+            }
+        }
+    }
+
+    val calibrationSection: @Composable ColumnScope.() -> Unit = {
+        SettingsSectionHeader(stringResource(R.string.section_calibration), calibrationExpanded) { calibrationExpanded = !calibrationExpanded }
+        if (calibrationExpanded) {
+            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    CalibrationItem(stringResource(R.string.pairing_tire_short_fl), 0, useBar)
+                    CalibrationItem(stringResource(R.string.pairing_tire_short_rl), 16, useBar)
+                }
+                Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    CalibrationItem(stringResource(R.string.pairing_tire_short_fr), 1, useBar)
+                    CalibrationItem(stringResource(R.string.pairing_tire_short_rr), 17, useBar)
+                }
+            }
+        }
+    }
+
+    val updatesSection: @Composable ColumnScope.() -> Unit = {
+        SettingsSectionHeader(stringResource(R.string.section_updates), updatesExpanded) { updatesExpanded = !updatesExpanded }
+        if (updatesExpanded) {
+            UpdateSettingsCard()
+        }
+    }
+
+    val thresholdsSection: @Composable ColumnScope.() -> Unit = {
+        SettingsSectionHeader(stringResource(R.string.section_thresholds), thresholdsExpanded) { thresholdsExpanded = !thresholdsExpanded }
+        if (thresholdsExpanded) {
+            val useFahrenheit by TpmsManager.useFahrenheit.collectAsState()
+            SettingStepper(
+                title = stringResource(if (useBar) R.string.high_pressure_bar else R.string.high_pressure_psi),
+                value = highPressure, useBar = useBar, isPressure = true,
+                minVal = 35f, maxVal = 60f, step = 1f,
+                onValueChange = { TpmsManager.setHighPressurePsi(it) }
+            )
+            SettingStepper(
+                title = stringResource(if (useBar) R.string.low_pressure_bar else R.string.low_pressure_psi),
+                value = lowPressure, useBar = useBar, isPressure = true,
+                minVal = 15f, maxVal = 35f, step = 1f,
+                onValueChange = { TpmsManager.setLowPressurePsi(it) }
+            )
+            SettingStepper(
+                title = stringResource(if (useFahrenheit) R.string.high_temp_fahrenheit else R.string.high_temp_celsius),
+                value = highTemp.toFloat(), useBar = false, isPressure = false,
+                minVal = 0f, maxVal = 80f, step = 1f,
+                onValueChange = { TpmsManager.setHighTempC(Math.round(it)) }
+            )
+        }
+        Spacer(modifier = Modifier.height(4.dp))
+        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Button(
+                onClick = {
+                    TpmsManager.setUseBar(true)
+                    TpmsManager.setUseFahrenheit(false)
+                    TpmsManager.setHighPressurePsi(45f)
+                    TpmsManager.setLowPressurePsi(28f)
+                    TpmsManager.setHighTempC(65)
+                    TpmsManager.setAlarmSoundUri(null)
+                    TpmsManager.resetCalibration()
+                },
+                colors = ButtonDefaults.buttonColors(containerColor = Surface3),
+                shape = RoundedCornerShape(12.dp), modifier = Modifier.weight(1f).height(44.dp),
+                contentPadding = PaddingValues(0.dp)
+            ) { Text(stringResource(R.string.reset_defaults), color = Color.White, fontSize = 13.sp) }
+            Button(
+                onClick = { TpmsManager.setTestingSound(!isTesting) },
+                colors = ButtonDefaults.buttonColors(
+                    containerColor = if (isTesting) Color(0xFFC62828) else Surface3),
+                shape = RoundedCornerShape(12.dp), modifier = Modifier.weight(1f).height(44.dp),
+                contentPadding = PaddingValues(0.dp)
+            ) { Text(stringResource(if (isTesting) R.string.stop else R.string.test_alarm), color = Color.White, fontSize = 13.sp) }
+        }
+    }
+
+    Box(modifier = Modifier.fillMaxSize().background(Surface0).windowInsetsPadding(WindowInsets.safeDrawing).padding(16.dp)) {
+        BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
+        val isCompact = maxHeight < CompactSettingsHeight
+        if (isCompact) {
+            // One scrollable column: nothing can be clipped, the return button is part of the
+            // scroll so it is reachable no matter how short the screen is.
+            Column(
+                modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+                Text(stringResource(R.string.settings_title), color = Color.White, fontSize = 22.sp,
+                    fontWeight = FontWeight.ExtraBold, modifier = Modifier.padding(bottom = 2.dp))
+                displaySection()
+                soundSection()
+                calibrationSection()
+                thresholdsSection()
+                updatesSection()
+                Spacer(modifier = Modifier.height(4.dp))
+                Button(
+                    onClick = onBack,
+                    colors = ButtonDefaults.buttonColors(containerColor = Surface2),
+                    shape = RoundedCornerShape(12.dp),
+                    modifier = Modifier.fillMaxWidth().height(48.dp)
+                ) { Text(stringResource(R.string.return_to_dashboard), color = Color.White, fontSize = 15.sp) }
+            }
+        } else {
+            Row(modifier = Modifier.fillMaxSize(), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+                Column(
+                    modifier = Modifier.weight(1f).fillMaxHeight().verticalScroll(rememberScrollState()),
+                    verticalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
+                    Text(stringResource(R.string.settings_title), color = Color.White, fontSize = 22.sp,
+                        fontWeight = FontWeight.ExtraBold, modifier = Modifier.padding(bottom = 2.dp))
+                    displaySection()
+                    soundSection()
+                    calibrationSection()
+                    updatesSection()
+                }
+                Column(
+                    modifier = Modifier.weight(1.2f).fillMaxHeight()
+                        .padding(bottom = 60.dp).verticalScroll(rememberScrollState()),
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    thresholdsSection()
+                }
+            }
+            Button(
+                onClick = onBack,
+                colors = ButtonDefaults.buttonColors(containerColor = Surface2),
+                shape = RoundedCornerShape(12.dp),
+                modifier = Modifier.align(Alignment.BottomEnd).width(220.dp).height(48.dp)
+            ) { Text(stringResource(R.string.return_to_dashboard), color = Color.White, fontSize = 15.sp) }
+        }
+        }
     }
 }
 
@@ -233,13 +291,15 @@ fun SettingStepper(
     minVal: Float, maxVal: Float, step: Float, onValueChange: (Float) -> Unit
 ) {
     val useFahrenheit by TpmsManager.useFahrenheit.collectAsState()
-    
+
     val displayValue = if (isPressure) {
-        if (useBar) "%.1f Bar".format(value / 14.5038f) else "${value.toInt()} PSI"
+        if (useBar) stringResource(R.string.display_value_bar, value / 14.5038f)
+        else stringResource(R.string.display_value_psi, value.toInt())
     } else {
-        if (useFahrenheit) "${Math.round(value * 9f / 5f + 32f)} °F" else "${value.toInt()} °C"
+        if (useFahrenheit) stringResource(R.string.display_value_fahrenheit, Math.round(value * 9f / 5f + 32f))
+        else stringResource(R.string.display_value_celsius, value.toInt())
     }
-    
+
     val fraction = ((value - minVal) / (maxVal - minVal)).coerceIn(0f, 1f)
 
     val onStepClick: (Boolean) -> Unit = { isIncrement ->
@@ -327,7 +387,7 @@ fun SettingStepper(
                 val needleLength = radius - 6.dp.toPx()
                 val tx = cx + needleLength * Math.cos(needleAngleRad).toFloat()
                 val ty = cy + needleLength * Math.sin(needleAngleRad).toFloat()
-                
+
                 // Draw needle line
                 drawLine(
                     color = Color(0xFFFF3D00), // Neon orange-red for needle
@@ -384,10 +444,11 @@ fun CalibrationItem(label: String, position: Int, useBar: Boolean) {
         17 -> TpmsManager.calRr.collectAsState().value
         else -> 0f
     }
+    val sign = if (calPsi > 0f) "+" else ""
     val displayText = if (useBar) {
-        val bar = calPsi / 14.5038f; val sign = if (bar > 0f) "+" else ""; "$label: $sign%.2f Bar".format(bar)
+        stringResource(R.string.calibration_value_bar, label, sign, calPsi / 14.5038f)
     } else {
-        val sign = if (calPsi > 0f) "+" else ""; "$label: $sign%.1f PSI".format(calPsi)
+        stringResource(R.string.calibration_value_psi, label, sign, calPsi)
     }
     Row(
         modifier = Modifier.fillMaxWidth().background(Surface1, RoundedCornerShape(8.dp))

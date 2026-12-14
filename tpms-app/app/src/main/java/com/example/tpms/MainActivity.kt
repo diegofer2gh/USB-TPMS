@@ -43,7 +43,7 @@ class MainActivity : ComponentActivity() {
                         }
                     } else {
                         Log.d("MainActivity", "Permission denied for device $device")
-                        Toast.makeText(context, "USB permission denied. Cannot read TPMS data.", Toast.LENGTH_LONG).show()
+                        Toast.makeText(context, context.getString(R.string.toast_usb_permission_denied), Toast.LENGTH_LONG).show()
                     }
                 }
             }
@@ -56,11 +56,13 @@ class MainActivity : ComponentActivity() {
         TpmsManager.init(this)
         UpdateManager.init(this)
 
-        // Register USB permission receiver
+        // Register USB permission receiver. The PendingIntent broadcast is sent by the
+        // system with an explicit package, so the receiver only needs to be non-exported.
         val filter = IntentFilter(ACTION_USB_PERMISSION)
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
             registerReceiver(usbPermissionReceiver, filter, Context.RECEIVER_NOT_EXPORTED)
         } else {
+            @Suppress("UnspecifiedRegisterReceiverFlag")
             registerReceiver(usbPermissionReceiver, filter)
         }
 
@@ -102,7 +104,7 @@ class MainActivity : ComponentActivity() {
                     onBack = { currentScreen = "dashboard" },
                     onPairPosition = { pos ->
                         TpmsManager.startPairing(pos)
-                        Toast.makeText(this, "Pairing mode started for position $pos. Mount sensor to pair.", Toast.LENGTH_LONG).show()
+                        Toast.makeText(this, getString(R.string.toast_pairing_started, pos), Toast.LENGTH_LONG).show()
                     }
                 )
             }
