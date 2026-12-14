@@ -7,9 +7,9 @@ Designed specifically to replace the unstable, crash-prone "StoreBao" applicatio
 [![Latest Release](https://img.shields.io/github/v/release/diegofer2gh/USB-TPMS?label=release)](https://github.com/diegofer2gh/USB-TPMS/releases/latest)
 [![Download APK](https://img.shields.io/badge/Download-APK-success.svg)](https://github.com/diegofer2gh/USB-TPMS/releases/latest)
 
-📥 **APK Download:** get `USB-TPMS-vX.YY.apk` from the [latest release](https://github.com/diegofer2gh/USB-TPMS/releases/latest). From v1.14 on, the app updates itself from these GitHub releases (see [App Updates](#6-app-updates)).
+📥 **APK Download:** get `USB-TPMS-vX.YY.apk` from the [latest release](https://github.com/diegofer2gh/USB-TPMS/releases/latest). From v1.15 on, the app updates itself from these GitHub releases (see [App Updates](#6-app-updates)).
 
-> **Upgrading from an older build (v1.11 / v1.12 / v1.13):** v1.14 installs as **USB-TPMS** (new app label) and is signed with this fork's own permanent release key. If the previous signature differs, uninstall the old **TPMS** app once, then install `USB-TPMS-v1.14.apk`. Sensor pairing is stored in the USB receiver and is kept.
+> **Upgrading from an older build (v1.11–v1.14):** v1.15 uses this fork's own application ID **`com.die2ff.usbtpms`** and its own permanent release key, so Android sees it as a new app. Uninstall any previous **TPMS** / **USB-TPMS** build once, then install `USB-TPMS-v1.15.apk`. Sensor pairing is stored in the USB receiver and is kept. Every later version keeps this ID and installs on top.
 
 ---
 

@@ -13,14 +13,14 @@ val keystoreProperties = Properties().apply {
 }
 
 android {
-    namespace = "com.example.tpms"
+    namespace = "com.die2ff.usbtpms"
     compileSdk = 34
     defaultConfig {
-        applicationId = "com.example.tpms"
+        applicationId = "com.die2ff.usbtpms"
         minSdk = 21
         targetSdk = 34
-        versionCode = 14
-        versionName = "1.14"
+        versionCode = 15
+        versionName = "1.15"
 
         // In-app updater: latest published release of this project's own GitHub repository.
         buildConfigField(

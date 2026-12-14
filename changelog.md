@@ -1,3 +1,9 @@
+# Changelog - v1.15 Own application ID (2026-12-14)
+
+* **Package rename:** `namespace` / `applicationId` are now **`com.die2ff.usbtpms`** (source tree moved from `com/example/tpms` to `com/die2ff/usbtpms`). The app is fully decoupled from the upstream project. Version 1.15 (15).
+
+---
+
 # Changelog - v1.14 Renamed to USB-TPMS (2026-12-14)
 
 * **Rebrand:** the app label is now **USB-TPMS** (`strings.xml`); APK and updater filenames use `USB-TPMS-vX.YY.apk` and the HTTP user agent is `USB-TPMS/…`. The physical Deelife USB receiver is still named in the docs. Version 1.14 (14).
