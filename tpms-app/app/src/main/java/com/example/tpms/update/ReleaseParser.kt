@@ -29,7 +29,7 @@ data class GitHubRelease(
 
 /**
  * Optional `update.json` asset attached to each release:
- * `{"versionCode":12,"versionName":"1.12","apk":"Deelife-TPMS-v1.12.apk","sha256":"…","minSdk":21}`
+ * `{"versionCode":14,"versionName":"1.14","apk":"USB-TPMS-v1.14.apk","sha256":"…","minSdk":21}`
  */
 data class UpdateManifest(
     val versionCode: Int,

@@ -66,7 +66,7 @@ object UpdateManager {
     private const val AUTO_CHECK_INTERVAL_MS = 6 * 60 * 60_000L
     private const val MANIFEST_ASSET = "update.json"
     private const val UPDATE_DIR = "updates"
-    private val USER_AGENT = "Deelife-TPMS/${BuildConfig.VERSION_NAME} (Android ${Build.VERSION.RELEASE})"
+    private val USER_AGENT = "USB-TPMS/${BuildConfig.VERSION_NAME} (Android ${Build.VERSION.RELEASE})"
 
     private val scope = CoroutineScope(Dispatchers.Main + SupervisorJob())
     private var prefs: SharedPreferences? = null
@@ -309,7 +309,7 @@ object UpdateManager {
 
     private suspend fun download(context: Context, info: UpdateInfo, onProgress: (Float) -> Unit): File {
         val dir = updateDir(context).apply { mkdirs() }
-        val target = File(dir, "Deelife-TPMS-${info.versionName}.apk")
+        val target = File(dir, "USB-TPMS-${info.versionName}.apk")
         if (target.exists()) {
             if (matches(target, info)) return target
             target.delete()
@@ -442,7 +442,7 @@ object UpdateManager {
     private fun cleanUpOldDownloads(context: Context) {
         val files = updateDir(context).listFiles() ?: return
         for (f in files) {
-            val version = f.name.removePrefix("Deelife-TPMS-").removeSuffix(".part").removeSuffix(".apk")
+            val version = f.name.removePrefix("USB-TPMS-").removePrefix("Deelife-TPMS-").removeSuffix(".part").removeSuffix(".apk")
             if (ReleaseParser.compareVersions(version, installedVersionName) <= 0) f.delete()
         }
     }

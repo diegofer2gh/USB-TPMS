@@ -1,3 +1,9 @@
+# Changelog - v1.14 Renamed to USB-TPMS (2026-12-14)
+
+* **Rebrand:** the app label is now **USB-TPMS** (`strings.xml`); APK and updater filenames use `USB-TPMS-vX.YY.apk` and the HTTP user agent is `USB-TPMS/…`. The physical Deelife USB receiver is still named in the docs. Version 1.14 (14).
+
+---
+
 # Changelog - v1.13 Screen fit & Spanish (2026-12-14)
 
 * **Screen fit for head units:** dashboard, settings and pairing screens now measure the real available height (`BoxWithConstraints`) and switch to a vertical scroll when the content does not fit, instead of clipping at the bottom. Added `windowInsetsPadding(WindowInsets.safeDrawing)` so the action row is not hidden behind the navigation bar.

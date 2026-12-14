@@ -6,18 +6,18 @@ import org.junit.Test
 class ReleaseParserTest {
 
     private val releaseJson = """
-        {"tag_name":"v1.13","name":"Deelife TPMS v1.13","body":"### Fixes\n- **Faster** pairing\n- `USB` retry",
-         "html_url":"https://github.com/diegofer2gh/USB-TPMS/releases/tag/v1.13",
+        {"tag_name":"v1.14","name":"USB-TPMS v1.14","body":"### Fixes\n- **Faster** pairing\n- `USB` retry",
+         "html_url":"https://github.com/diegofer2gh/USB-TPMS/releases/tag/v1.14",
          "assets":[
            {"name":"update.json","size":150,"browser_download_url":"https://example/update.json"},
-           {"name":"Deelife-TPMS-v1.13.apk","size":10028237,"browser_download_url":"https://example/Deelife-TPMS-v1.13.apk"}
+           {"name":"USB-TPMS-v1.14.apk","size":10028237,"browser_download_url":"https://example/USB-TPMS-v1.14.apk"}
          ]}
     """.trimIndent()
 
     @Test
     fun parsesGitHubRelease() {
         val r = ReleaseParser.parseRelease(releaseJson)
-        assertEquals("v1.13", r.tag)
+        assertEquals("v1.14", r.tag)
         assertEquals(2, r.assets.size)
         assertEquals(10028237L, r.assets[1].size)
     }
@@ -26,14 +26,14 @@ class ReleaseParserTest {
     fun manifestDrivesVersionAndChecksum() {
         val r = ReleaseParser.parseRelease(releaseJson)
         val m = ReleaseParser.parseManifest(
-            """{"versionCode":13,"versionName":"1.13","apk":"Deelife-TPMS-v1.13.apk","sha256":"ABCDEF","minSdk":21}""")
+            """{"versionCode":14,"versionName":"1.14","apk":"USB-TPMS-v1.14.apk","sha256":"ABCDEF","minSdk":21}""")
         val info = ReleaseParser.buildUpdateInfo(r, m)!!
-        assertEquals(13, info.versionCode)
-        assertEquals("1.13", info.versionName)
+        assertEquals(14, info.versionCode)
+        assertEquals("1.14", info.versionName)
         assertEquals("abcdef", info.sha256)
-        assertEquals("https://example/Deelife-TPMS-v1.13.apk", info.apkUrl)
-        assertTrue(ReleaseParser.isNewer(info, currentCode = 12, currentName = "1.12"))
-        assertFalse(ReleaseParser.isNewer(info, currentCode = 13, currentName = "1.13"))
+        assertEquals("https://example/USB-TPMS-v1.14.apk", info.apkUrl)
+        assertTrue(ReleaseParser.isNewer(info, currentCode = 13, currentName = "1.13"))
+        assertFalse(ReleaseParser.isNewer(info, currentCode = 14, currentName = "1.14"))
     }
 
     @Test
@@ -41,9 +41,9 @@ class ReleaseParserTest {
         val r = ReleaseParser.parseRelease(releaseJson)
         val info = ReleaseParser.buildUpdateInfo(r, null)!!
         assertEquals(-1, info.versionCode)
-        assertEquals("1.13", info.versionName)
+        assertEquals("1.14", info.versionName)
         assertNull(info.sha256)
-        assertTrue(ReleaseParser.isNewer(info, currentCode = 12, currentName = "1.12"))
+        assertTrue(ReleaseParser.isNewer(info, currentCode = 13, currentName = "1.13"))
         assertFalse(ReleaseParser.isNewer(info, currentCode = 20, currentName = "1.20"))
     }
 

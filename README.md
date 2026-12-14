@@ -1,15 +1,15 @@
-# Deelife USB TPMS — Android Monitor & Alert System
+# USB-TPMS — Android Monitor & Alert System
 
-A modern, reliable, and lightweight native Android application and background monitoring service for **Deelife USB Tire Pressure Monitoring Systems (TPMS)**.
+A modern, reliable, and lightweight native Android application and background monitoring service for **USB Tire Pressure Monitoring Systems (TPMS)** such as the Deelife USB receiver.
 
 Designed specifically to replace the unstable, crash-prone "StoreBao" application on Android automotive head units (Android 10+) and mobile devices.
 
 [![Latest Release](https://img.shields.io/github/v/release/diegofer2gh/USB-TPMS?label=release)](https://github.com/diegofer2gh/USB-TPMS/releases/latest)
 [![Download APK](https://img.shields.io/badge/Download-APK-success.svg)](https://github.com/diegofer2gh/USB-TPMS/releases/latest)
 
-📥 **APK Download:** get `Deelife-TPMS-vX.YY.apk` from the [latest release](https://github.com/diegofer2gh/USB-TPMS/releases/latest). From v1.13 on, the app updates itself from these GitHub releases (see [App Updates](#6-app-updates)).
+📥 **APK Download:** get `USB-TPMS-vX.YY.apk` from the [latest release](https://github.com/diegofer2gh/USB-TPMS/releases/latest). From v1.14 on, the app updates itself from these GitHub releases (see [App Updates](#6-app-updates)).
 
-> **Upgrading from an older build (v1.11 / v1.12):** v1.13 is signed with this fork's own permanent release key, so Android cannot install it on top of the previous signature. Uninstall the old **TPMS** app once, then install `Deelife-TPMS-v1.13.apk`. Sensor pairing is stored in the USB receiver and is kept.
+> **Upgrading from an older build (v1.11 / v1.12 / v1.13):** v1.14 installs as **USB-TPMS** (new app label) and is signed with this fork's own permanent release key. If the previous signature differs, uninstall the old **TPMS** app once, then install `USB-TPMS-v1.14.apk`. Sensor pairing is stored in the USB receiver and is kept.
 
 ---
 
@@ -84,7 +84,7 @@ Example: 55 AA 08 01 47 47 00 F6
 ## 📖 User Manual
 
 ### 1. Installation & Initial Setup
-1. Copy `Deelife-TPMS-vX.YY.apk` from the latest release to a USB flash drive or directly to your Android device/head unit.
+1. Copy `USB-TPMS-vX.YY.apk` from the latest release to a USB flash drive or directly to your Android device/head unit.
 2. Open your File Manager and install the APK.
 3. Plug the Deelife USB receiver dongle into one of the vehicle's USB ports.
 4. When prompted by Android:

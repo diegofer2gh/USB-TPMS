@@ -19,8 +19,8 @@ android {
         applicationId = "com.example.tpms"
         minSdk = 21
         targetSdk = 34
-        versionCode = 13
-        versionName = "1.13"
+        versionCode = 14
+        versionName = "1.14"
 
         // In-app updater: latest published release of this project's own GitHub repository.
         buildConfigField(

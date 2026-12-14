@@ -1,11 +1,11 @@
 #!/usr/bin/env bash
-# Build, verify and publish a Deelife TPMS release to this project's own GitHub repo.
+# Build, verify and publish a USB-TPMS release to this project's own GitHub repo.
 #
 # Usage:  scripts/publish-release.sh <release-notes.md> [--draft]
 #
 # Creates tag v<versionName> (from app/build.gradle.kts), a GitHub release with that
 # body, and uploads two assets that the in-app updater relies on:
-#   Deelife-TPMS-v<versionName>.apk   signed with the release key
+#   USB-TPMS-v<versionName>.apk   signed with the release key
 #   update.json                       {versionCode, versionName, apk, sha256, minSdk}
 #
 # Auth: the GitHub CLI (`gh auth login`). Requires: JDK 17 (JAVA_HOME),
@@ -28,7 +28,7 @@ VERSION_NAME=$(sed -n 's/^ *versionName *= *"\(.*\)".*/\1/p' "$GRADLE_FILE" | he
 VERSION_CODE=$(sed -n 's/^ *versionCode *= *\([0-9]*\).*/\1/p' "$GRADLE_FILE" | head -1)
 MIN_SDK=$(sed -n 's/^ *minSdk *= *\([0-9]*\).*/\1/p' "$GRADLE_FILE" | head -1)
 TAG="v$VERSION_NAME"
-APK_NAME="Deelife-TPMS-$TAG.apk"
+APK_NAME="USB-TPMS-$TAG.apk"
 echo "==> Releasing $TAG (versionCode $VERSION_CODE, minSdk $MIN_SDK)"
 
 # --- sanity checks -----------------------------------------------------------
@@ -84,7 +84,7 @@ git -C "$ROOT" push origin "$TAG"
 
 gh release create "$TAG" \
     --repo "$REPO" \
-    --title "Deelife TPMS $TAG" \
+    --title "USB-TPMS $TAG" \
     --notes-file "$NOTES_FILE" \
     $([[ "$DRAFT" == true ]] && echo --draft) \
     "$DIST/$APK_NAME" "$DIST/update.json"

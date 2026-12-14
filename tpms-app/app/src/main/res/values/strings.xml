@@ -1,5 +1,5 @@
 <resources>
-    <string name="app_name" translatable="false">TPMS</string>
+    <string name="app_name" translatable="false">USB-TPMS</string>
 
     <!-- Dashboard -->
     <string name="dashboard_title">🚗  Vehicle TPMS</string>
