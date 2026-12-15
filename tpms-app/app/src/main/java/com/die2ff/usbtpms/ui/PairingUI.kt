@@ -7,6 +7,7 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import com.die2ff.usbtpms.PairingState
@@ -18,6 +19,8 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.KeyboardCapitalization
+import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -34,14 +37,31 @@ import androidx.compose.ui.geometry.Offset
 private val Surface0    = Color(0xFF0B0D14)
 private val Surface1    = Color(0xFF161A24)
 private val Surface2    = Color(0xFF1E2330)
+private val Surface3    = Color(0xFF252A3A)
 private val Accent      = Color(0xFF4A90FF)
 private val AccentGreen = Color(0xFF00E676)
 
-private val CompactPairingHeight = 520.dp
+private val CompactPairingHeight = 620.dp
+
+/** The five positions that can be paired, in on-screen order. */
+private data class PairingPosition(val name: String, val code: Int)
+
+private val TIRE_POSITIONS = listOf(
+    PairingPosition(TireNames.FRONT_LEFT, 0),
+    PairingPosition(TireNames.FRONT_RIGHT, 1),
+    PairingPosition(TireNames.REAR_LEFT, 16),
+    PairingPosition(TireNames.REAR_RIGHT, 17),
+    PairingPosition(TireNames.SPARE, 5)
+)
 
 @Composable
 fun PairingUI(onBack: () -> Unit, onPairPosition: (Int) -> Unit) {
     val pairingState by TpmsManager.pairingState.collectAsState()
+    val sensorIds by TpmsManager.sensorIds.collectAsState()
+    var editingPosition by remember { mutableStateOf<PairingPosition?>(null) }
+
+    LaunchedEffect(Unit) { TpmsManager.querySensorIds() }
+
     DisposableEffect(Unit) {
         TpmsManager.stopPairing()
         onDispose { TpmsManager.stopPairing() }
@@ -59,8 +79,22 @@ fun PairingUI(onBack: () -> Unit, onPairPosition: (Int) -> Unit) {
                        else Modifier.fillMaxSize(),
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
-            Text(stringResource(R.string.pairing_title), color = Color.White, fontSize = 20.sp,
-                fontWeight = FontWeight.ExtraBold, modifier = Modifier.padding(top = 4.dp, bottom = 8.dp))
+            Row(
+                modifier = Modifier.fillMaxWidth().padding(top = 4.dp, bottom = 8.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(stringResource(R.string.pairing_title), color = Color.White, fontSize = 24.sp,
+                    fontWeight = FontWeight.ExtraBold, modifier = Modifier.weight(1f))
+                Button(
+                    onClick = { TpmsManager.querySensorIds() },
+                    colors = ButtonDefaults.buttonColors(containerColor = Surface3),
+                    shape = RoundedCornerShape(10.dp),
+                    contentPadding = PaddingValues(horizontal = 14.dp, vertical = 6.dp),
+                    modifier = Modifier.height(44.dp)
+                ) {
+                    Text(stringResource(R.string.pairing_read_ids), color = Color.White, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
+                }
+            }
             WizardInstruction(pairingState)
             Spacer(modifier = Modifier.height(16.dp))
             val handleCardClick: (Int) -> Unit = { pos ->
@@ -69,7 +103,7 @@ fun PairingUI(onBack: () -> Unit, onPairPosition: (Int) -> Unit) {
                 else
                     onPairPosition(pos)
             }
-            Box(modifier = if (isCompact) Modifier.fillMaxWidth().height(300.dp)
+            Box(modifier = if (isCompact) Modifier.fillMaxWidth().height(330.dp)
                            else Modifier.weight(1f).fillMaxWidth()) {
                 val activePos = when (pairingState) {
                     is PairingState.Pairing -> (pairingState as PairingState.Pairing).positionCode
@@ -81,29 +115,98 @@ fun PairingUI(onBack: () -> Unit, onPairPosition: (Int) -> Unit) {
                     PairingCarOutline(activePositionCode = activePos, isSuccess = isSuccess)
                 }
                 Row(modifier = Modifier.fillMaxSize(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    Column(modifier = Modifier.weight(1f).fillMaxHeight(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                        PairingCard(TireNames.FRONT_LEFT, 0, pairingState, handleCardClick, Modifier.weight(1f))
-                        PairingCard(TireNames.REAR_LEFT, 16, pairingState, handleCardClick, Modifier.weight(1f))
+                    Column(modifier = Modifier.weight(1f).fillMaxHeight(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        PairingCard(TIRE_POSITIONS[0], sensorIds[0], pairingState, handleCardClick, { editingPosition = TIRE_POSITIONS[0] }, Modifier.weight(1f))
+                        PairingCard(TIRE_POSITIONS[2], sensorIds[16], pairingState, handleCardClick, { editingPosition = TIRE_POSITIONS[2] }, Modifier.weight(1f))
                     }
-                    Spacer(modifier = Modifier.width(96.dp))
-                    Column(modifier = Modifier.weight(1f).fillMaxHeight(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                        PairingCard(TireNames.FRONT_RIGHT, 1, pairingState, handleCardClick, Modifier.weight(1f))
-                        PairingCard(TireNames.REAR_RIGHT, 17, pairingState, handleCardClick, Modifier.weight(1f))
+                    Spacer(modifier = Modifier.width(104.dp))
+                    Column(modifier = Modifier.weight(1f).fillMaxHeight(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        PairingCard(TIRE_POSITIONS[1], sensorIds[1], pairingState, handleCardClick, { editingPosition = TIRE_POSITIONS[1] }, Modifier.weight(1f))
+                        PairingCard(TIRE_POSITIONS[3], sensorIds[17], pairingState, handleCardClick, { editingPosition = TIRE_POSITIONS[3] }, Modifier.weight(1f))
                     }
                 }
             }
-            Spacer(modifier = Modifier.height(16.dp))
+            // Fifth (spare) position: always available for pairing, like the dashboard card.
+            Row(modifier = Modifier.fillMaxWidth().padding(top = 8.dp), horizontalArrangement = Arrangement.Center) {
+                PairingCard(TIRE_POSITIONS[4], sensorIds[5], pairingState, handleCardClick, { editingPosition = TIRE_POSITIONS[4] },
+                    Modifier.fillMaxWidth(0.62f).height(120.dp))
+            }
+            Spacer(modifier = Modifier.height(12.dp))
             Button(
                 onClick = { TpmsManager.stopPairing(); onBack() },
                 colors = ButtonDefaults.buttonColors(containerColor = Surface2),
                 shape = RoundedCornerShape(12.dp),
-                modifier = Modifier.fillMaxWidth().height(48.dp)
+                modifier = Modifier.fillMaxWidth().height(56.dp)
             ) {
-                Text(stringResource(R.string.return_to_dashboard), color = Color.White, fontSize = 15.sp)
+                Text(stringResource(R.string.return_to_dashboard), color = Color.White, fontSize = 17.sp)
             }
         }
         }
     }
+
+    editingPosition?.let { pos ->
+        SensorIdDialog(
+            position = pos,
+            currentId = sensorIds[pos.code],
+            onDismiss = { editingPosition = null }
+        )
+    }
+}
+
+/**
+ * Lets the user type the hardware ID of a replacement sensor and write it straight
+ * to the receiver, so a broken sensor can be swapped for a new one (with a different
+ * ID) without the unscrew/screw pairing dance.
+ */
+@Composable
+private fun SensorIdDialog(position: PairingPosition, currentId: String?, onDismiss: () -> Unit) {
+    var text by remember { mutableStateOf(currentId ?: "") }
+    val isValid = text.length == 8 && text.all { it in "0123456789ABCDEFabcdef" }
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        containerColor = Surface2,
+        title = {
+            Text(stringResource(R.string.sensor_id_dialog_title, tireLabel(position.name)),
+                color = Color.White, fontSize = 20.sp, fontWeight = FontWeight.Bold)
+        },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Text(stringResource(R.string.sensor_id_dialog_help),
+                    color = Color(0xFFCCCCDD), fontSize = 15.sp)
+                OutlinedTextField(
+                    value = text,
+                    onValueChange = { input ->
+                        text = input.uppercase().filter { it in "0123456789ABCDEF" }.take(8)
+                    },
+                    singleLine = true,
+                    label = { Text(stringResource(R.string.sensor_id_label), fontSize = 15.sp) },
+                    placeholder = { Text("99D1127C", fontSize = 17.sp) },
+                    textStyle = androidx.compose.material3.LocalTextStyle.current.copy(fontSize = 22.sp, letterSpacing = 2.sp),
+                    keyboardOptions = KeyboardOptions(
+                        keyboardType = KeyboardType.Ascii,
+                        capitalization = KeyboardCapitalization.Characters,
+                        autoCorrect = false
+                    ),
+                    modifier = Modifier.fillMaxWidth()
+                )
+                if (text.isNotEmpty() && !isValid) {
+                    Text(stringResource(R.string.sensor_id_invalid),
+                        color = Color(0xFFFF8C00), fontSize = 14.sp)
+                }
+            }
+        },
+        confirmButton = {
+            TextButton(
+                onClick = {
+                    if (TpmsManager.writeSensorId(position.code, text)) onDismiss()
+                },
+                enabled = isValid
+            ) { Text(stringResource(R.string.sensor_id_write), fontSize = 17.sp, fontWeight = FontWeight.Bold) }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) { Text(stringResource(R.string.btn_cancel), fontSize = 17.sp) }
+        }
+    )
 }
 
 @Composable
@@ -114,7 +217,7 @@ private fun PairingCarOutline(activePositionCode: Int?, isSuccess: Boolean) {
         animationSpec = infiniteRepeatable(tween(750), RepeatMode.Reverse), label = "alpha"
     )
     Box(
-        modifier = Modifier.width(90.dp).fillMaxHeight(0.9f),
+        modifier = Modifier.width(96.dp).fillMaxHeight(0.9f),
         contentAlignment = Alignment.Center
     ) {
         Image(
@@ -126,7 +229,7 @@ private fun PairingCarOutline(activePositionCode: Int?, isSuccess: Boolean) {
         Canvas(modifier = Modifier.fillMaxSize()) {
             val w = size.width
             val h = size.height
-            val positions = listOf(0, 1, 16, 17)
+            val positions = listOf(0, 1, 16, 17, 5)
             positions.forEach { pos ->
                 val isActive = activePositionCode == pos
                 if (isActive) {
@@ -135,6 +238,7 @@ private fun PairingCarOutline(activePositionCode: Int?, isSuccess: Boolean) {
                     val cx = when (pos) {
                         0 -> w * 20f / 120f
                         16 -> w * 20f / 120f
+                        5 -> w * 60f / 120f
                         1 -> w * 100f / 120f
                         else -> w * 100f / 120f
                     }
@@ -142,7 +246,8 @@ private fun PairingCarOutline(activePositionCode: Int?, isSuccess: Boolean) {
                         0 -> h * 60f / 240f
                         1 -> h * 60f / 240f
                         16 -> h * 180f / 240f
-                        else -> h * 180f / 240f
+                        17 -> h * 180f / 240f
+                        else -> h * 210f / 240f
                     }
                     drawCircle(
                         color = color.copy(alpha = alpha * 0.35f),
@@ -180,24 +285,26 @@ private fun WizardInstruction(state: PairingState) {
             Triple("🎉", stringResource(R.string.pairing_complete), AccentGreen)
     }
     Row(
-        modifier = Modifier.fillMaxWidth().background(Surface2, RoundedCornerShape(12.dp)).padding(12.dp),
+        modifier = Modifier.fillMaxWidth().background(Surface2, RoundedCornerShape(12.dp)).padding(14.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(12.dp)
     ) {
-        Text(icon, fontSize = 24.sp,
+        Text(icon, fontSize = 28.sp,
             modifier = if (state is PairingState.Pairing && state.step == PairingStep.WAITING_FOR_DROP)
                 Modifier.rotate(spinDeg) else Modifier)
         Text(message, color = color.copy(alpha = if (state is PairingState.Pairing) breathAlpha else 1f),
-            fontSize = 13.sp, modifier = Modifier.weight(1f))
+            fontSize = 16.sp, modifier = Modifier.weight(1f))
     }
 }
 
 @Composable
 private fun PairingCard(
-    name: String, posCode: Int,
-    state: PairingState, onPair: (Int) -> Unit,
+    position: PairingPosition,
+    sensorId: String?,
+    state: PairingState, onPair: (Int) -> Unit, onEditId: () -> Unit,
     modifier: Modifier = Modifier
 ) {
+    val posCode = position.code
     val isPairing = state is PairingState.Pairing && state.positionCode == posCode
     val isSuccess = state is PairingState.Success && state.positionCode == posCode
     val inf = rememberInfiniteTransition(label = "card")
@@ -206,21 +313,16 @@ private fun PairingCard(
         animationSpec = infiniteRepeatable(tween(700), RepeatMode.Reverse), label = "pb")
     val bgColor     = when { isSuccess -> Color(0xCC004D22); isPairing -> Color(0xCC0E2E16); else -> Surface1 }
     val borderColor = when { isSuccess -> AccentGreen; isPairing -> pulseBorder; else -> Color(0x22FFFFFF) }
-    val shortCode = when (posCode) {
-        0 -> stringResource(R.string.pairing_tire_short_fl)
-        1 -> stringResource(R.string.pairing_tire_short_fr)
-        16 -> stringResource(R.string.pairing_tire_short_rl)
-        else -> stringResource(R.string.pairing_tire_short_rr)
-    }
+    val shortCode = stringResource(TireNames.shortLabelRes(position.name))
     Card(
-        modifier = modifier.fillMaxWidth().height(120.dp),
+        modifier = modifier.fillMaxWidth(),
         colors = CardDefaults.cardColors(containerColor = bgColor),
         shape = RoundedCornerShape(16.dp),
         border = androidx.compose.foundation.BorderStroke(1.5.dp, borderColor),
         elevation = CardDefaults.cardElevation(defaultElevation = if (isPairing) 12.dp else 6.dp),
         onClick = { onPair(posCode) }
     ) {
-        Column(modifier = Modifier.fillMaxSize().padding(12.dp),
+        Column(modifier = Modifier.fillMaxSize().padding(horizontal = 10.dp, vertical = 8.dp),
             horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.SpaceEvenly) {
             Surface(
                 shape = RoundedCornerShape(20.dp),
@@ -228,17 +330,32 @@ private fun PairingCard(
                 border = androidx.compose.foundation.BorderStroke(1.dp, if (isPairing || isSuccess) AccentGreen else Accent.copy(0.5f))
             ) {
                 Text(shortCode, color = if (isPairing || isSuccess) AccentGreen else Accent,
-                    fontSize = 13.sp, fontWeight = FontWeight.ExtraBold,
-                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 4.dp))
+                    fontSize = 16.sp, fontWeight = FontWeight.ExtraBold,
+                    modifier = Modifier.padding(horizontal = 14.dp, vertical = 4.dp))
             }
-            Text(tireLabel(name), fontSize = 14.sp, fontWeight = FontWeight.SemiBold,
+            Text(tireLabel(position.name), fontSize = 17.sp, fontWeight = FontWeight.SemiBold,
                 color = Color(0xFFCCCCDD), textAlign = TextAlign.Center)
+            // Sensor ID, tappable to write a replacement sensor's ID manually.
+            Surface(
+                shape = RoundedCornerShape(8.dp),
+                color = Color(0x22FFFFFF),
+                onClick = onEditId,
+                modifier = Modifier.fillMaxWidth(0.92f)
+            ) {
+                Text(
+                    text = if (sensorId.isNullOrEmpty()) stringResource(R.string.sensor_id_none)
+                           else stringResource(R.string.sensor_id_value, sensorId),
+                    fontSize = 15.sp, color = Color(0xFF88AACC), fontWeight = FontWeight.Medium,
+                    textAlign = TextAlign.Center,
+                    modifier = Modifier.padding(vertical = 4.dp)
+                )
+            }
             if (isPairing) {
                 val elapsed = 120 - (state as PairingState.Pairing).timeRemainingSec
                 LinearProgressIndicator(
                     progress = { (elapsed / 120f).coerceIn(0f, 1f) },
                     color = AccentGreen, trackColor = Color(0x33FFFFFF),
-                    modifier = Modifier.fillMaxWidth(0.85f).height(4.dp))
+                    modifier = Modifier.fillMaxWidth(0.85f).height(5.dp))
             }
             val statusText = when {
                 isSuccess -> stringResource(R.string.pairing_paired)
@@ -251,7 +368,7 @@ private fun PairingCard(
                 else -> stringResource(R.string.pairing_tap_to_pair)
             }
             val statusColor = when { isSuccess -> AccentGreen; isPairing -> AccentGreen; else -> Color(0xFF6666AA) }
-            Text(statusText, fontSize = 12.sp, color = statusColor, textAlign = TextAlign.Center)
+            Text(statusText, fontSize = 14.sp, color = statusColor, textAlign = TextAlign.Center)
         }
     }
 }

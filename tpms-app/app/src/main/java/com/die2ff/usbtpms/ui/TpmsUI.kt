@@ -51,7 +51,7 @@ private val AccentGreen = Color(0xFF00E676)
  * small landscape screens used by Android head units, so the content is allowed to
  * scroll instead of being clipped at the bottom.
  */
-private val CompactDashboardHeight = 520.dp
+private val CompactDashboardHeight = 560.dp
 
 @Composable
 fun TpmsDashboard(state: TpmsState, onPairingClick: () -> Unit, onSettingsClick: () -> Unit) {
@@ -61,6 +61,7 @@ fun TpmsDashboard(state: TpmsState, onPairingClick: () -> Unit, onSettingsClick:
     val highTempC       by TpmsManager.highTempC.collectAsState()
     val isConnected     by TpmsManager.isConnected.collectAsState()
     val activeAlarms    by TpmsManager.activeAlarms.collectAsState()
+    val spareEnabled    by TpmsManager.spareEnabled.collectAsState()
     var snoozeTireName by remember { mutableStateOf<String?>(null) }
 
     var currentTime by remember { mutableStateOf(System.currentTimeMillis()) }
@@ -93,7 +94,7 @@ fun TpmsDashboard(state: TpmsState, onPairingClick: () -> Unit, onSettingsClick:
             Row(verticalAlignment = Alignment.CenterVertically,
                 modifier = Modifier.fillMaxWidth().padding(top = 4.dp, bottom = 8.dp)) {
                 Text(text = stringResource(R.string.dashboard_title),
-                    color = Color.White, fontSize = 20.sp, fontWeight = FontWeight.ExtraBold,
+                    color = Color.White, fontSize = 24.sp, fontWeight = FontWeight.ExtraBold,
                     letterSpacing = 0.5.sp, modifier = Modifier.weight(1f))
                 val pillColor = if (isConnected) AccentGreen else Color(0xFFFFD600)
                 val pillText  = stringResource(if (isConnected) R.string.usb_connected else R.string.usb_waiting)
@@ -104,37 +105,48 @@ fun TpmsDashboard(state: TpmsState, onPairingClick: () -> Unit, onSettingsClick:
                     animationSpec = infiniteRepeatable(tween(900), RepeatMode.Reverse), label = "pa")
                 Surface(shape = RoundedCornerShape(20.dp), color = pillColor.copy(alpha = pillAlpha),
                     border = androidx.compose.foundation.BorderStroke(1.dp, pillColor)) {
-                    Text(pillText, color = pillColor, fontSize = 11.sp, fontWeight = FontWeight.Bold,
-                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp))
+                    Text(pillText, color = pillColor, fontSize = 14.sp, fontWeight = FontWeight.Bold,
+                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp))
                 }
             }
-            Box(modifier = if (isCompact) Modifier.fillMaxWidth().height(320.dp)
+            Box(modifier = if (isCompact) Modifier.fillMaxWidth().height(340.dp)
                            else Modifier.weight(1f).fillMaxWidth()) {
                 Image(painter = painterResource(id = R.drawable.car_outline),
                     contentDescription = "Car outline",
-                    modifier = Modifier.width(110.dp).fillMaxHeight(0.85f).align(Alignment.Center),
+                    modifier = Modifier.width(120.dp).fillMaxHeight(0.85f).align(Alignment.Center),
                     colorFilter = ColorFilter.tint(Accent.copy(alpha = 0.45f)))
-                Row(modifier = Modifier.fillMaxSize(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    Column(modifier = Modifier.weight(1f).fillMaxHeight(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                Row(modifier = Modifier.fillMaxSize(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Column(modifier = Modifier.weight(1f).fillMaxHeight(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         TireCard(TireNames.FRONT_LEFT,  state.frontLeft,  useBar, lowPressurePsi, highPressurePsi, highTempC, isVehicleMoving, currentTime, activeAlarms[TireNames.FRONT_LEFT],  { if (it) snoozeTireName = TireNames.FRONT_LEFT  }, Modifier.weight(1f).fillMaxWidth())
                         TireCard(TireNames.REAR_LEFT,   state.rearLeft,   useBar, lowPressurePsi, highPressurePsi, highTempC, isVehicleMoving, currentTime, activeAlarms[TireNames.REAR_LEFT],   { if (it) snoozeTireName = TireNames.REAR_LEFT   }, Modifier.weight(1f).fillMaxWidth())
                     }
-                    Spacer(modifier = Modifier.width(114.dp))
-                    Column(modifier = Modifier.weight(1f).fillMaxHeight(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Spacer(modifier = Modifier.width(124.dp))
+                    Column(modifier = Modifier.weight(1f).fillMaxHeight(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         TireCard(TireNames.FRONT_RIGHT, state.frontRight, useBar, lowPressurePsi, highPressurePsi, highTempC, isVehicleMoving, currentTime, activeAlarms[TireNames.FRONT_RIGHT], { if (it) snoozeTireName = TireNames.FRONT_RIGHT }, Modifier.weight(1f).fillMaxWidth())
                         TireCard(TireNames.REAR_RIGHT,  state.rearRight,  useBar, lowPressurePsi, highPressurePsi, highTempC, isVehicleMoving, currentTime, activeAlarms[TireNames.REAR_RIGHT],  { if (it) snoozeTireName = TireNames.REAR_RIGHT  }, Modifier.weight(1f).fillMaxWidth())
                     }
                 }
             }
+            // Optional fifth (spare) tyre. Only rendered when the user enables it in Settings.
+            if (spareEnabled) {
+                Row(modifier = Modifier.fillMaxWidth().padding(top = 8.dp),
+                    horizontalArrangement = Arrangement.Center) {
+                    TireCard(TireNames.SPARE, state.spare, useBar, lowPressurePsi, highPressurePsi, highTempC,
+                        isVehicleMoving = false, currentTime = currentTime,
+                        alarmKey = activeAlarms[TireNames.SPARE],
+                        onClick = { if (it) snoozeTireName = TireNames.SPARE },
+                        modifier = Modifier.fillMaxWidth(0.62f).height(112.dp))
+                }
+            }
             Row(modifier = Modifier.fillMaxWidth().padding(top = 8.dp, bottom = 4.dp),
                 horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 Button(onClick = onPairingClick, colors = ButtonDefaults.buttonColors(containerColor = Surface2),
-                    shape = RoundedCornerShape(12.dp), modifier = Modifier.height(48.dp).weight(1f)) {
-                    Text(stringResource(R.string.action_id_study), color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
+                    shape = RoundedCornerShape(12.dp), modifier = Modifier.height(56.dp).weight(1f)) {
+                    Text(stringResource(R.string.action_id_study), color = Color.White, fontSize = 17.sp, fontWeight = FontWeight.SemiBold)
                 }
                 Button(onClick = onSettingsClick, colors = ButtonDefaults.buttonColors(containerColor = Surface2),
-                    shape = RoundedCornerShape(12.dp), modifier = Modifier.height(48.dp).weight(1f)) {
-                    Text(stringResource(R.string.action_settings), color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
+                    shape = RoundedCornerShape(12.dp), modifier = Modifier.height(56.dp).weight(1f)) {
+                    Text(stringResource(R.string.action_settings), color = Color.White, fontSize = 17.sp, fontWeight = FontWeight.SemiBold)
                 }
             }
             }
@@ -153,8 +165,8 @@ fun SnoozeBottomSheet(tireName: String, onDismiss: () -> Unit) {
     ) {
         Column(modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp).padding(bottom = 28.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            Text(stringResource(R.string.snooze_title, label), color = Color.White, fontSize = 17.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(bottom = 4.dp))
-            Text(stringResource(R.string.snooze_subtitle), color = Color(0xFF9999BB), fontSize = 13.sp)
+            Text(stringResource(R.string.snooze_title, label), color = Color.White, fontSize = 21.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(bottom = 4.dp))
+            Text(stringResource(R.string.snooze_subtitle), color = Color(0xFF9999BB), fontSize = 16.sp)
             Spacer(modifier = Modifier.height(4.dp))
             val keys = listOf("$tireName:Low", "$tireName:High", "$tireName:Temp", "$tireName:Batt", "$tireName:SlowLeak", "$tireName:Offline")
             val isCurrentlySnoozed = keys.any { (TpmsManager.snoozedAlarms[it] ?: 0L) > System.currentTimeMillis() }
@@ -163,8 +175,8 @@ fun SnoozeBottomSheet(tireName: String, onDismiss: () -> Unit) {
                 Button(onClick = { TpmsManager.unSnoozeTireAlarms(tireName); onDismiss() },
                     colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF2E7D32)), shape = RoundedCornerShape(12.dp),
                     border = androidx.compose.foundation.BorderStroke(1.dp, AccentGreen),
-                    modifier = Modifier.fillMaxWidth().height(48.dp)) {
-                    Text(stringResource(R.string.snooze_unsnooze), color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.Bold)
+                    modifier = Modifier.fillMaxWidth().height(56.dp)) {
+                    Text(stringResource(R.string.snooze_unsnooze), color = Color.White, fontSize = 17.sp, fontWeight = FontWeight.Bold)
                 }
             }
 
@@ -176,12 +188,12 @@ fun SnoozeBottomSheet(tireName: String, onDismiss: () -> Unit) {
                 Button(onClick = { TpmsManager.snoozeTireAlarms(tireName, duration); onDismiss() },
                     colors = ButtonDefaults.buttonColors(containerColor = bg), shape = RoundedCornerShape(12.dp),
                     border = androidx.compose.foundation.BorderStroke(1.dp, Color(0x33FFFFFF)),
-                    modifier = Modifier.fillMaxWidth().height(48.dp)) {
-                    Text(buttonLabel, color = Color.White, fontSize = 14.sp)
+                    modifier = Modifier.fillMaxWidth().height(56.dp)) {
+                    Text(buttonLabel, color = Color.White, fontSize = 17.sp)
                 }
             }
             TextButton(onClick = onDismiss, modifier = Modifier.fillMaxWidth()) {
-                Text(stringResource(R.string.close), color = Color(0xFF9999AA), fontSize = 14.sp)
+                Text(stringResource(R.string.close), color = Color(0xFF9999AA), fontSize = 17.sp)
             }
         }
     }
@@ -208,6 +220,19 @@ fun tempColor(tempC: Int): Color = when {
 }
 
 fun trendArrow(trend: Int): String = when (trend) { 1 -> " ▲"; -1 -> " ▼"; else -> "" }
+
+/**
+ * Formats the moment of the last fresh measurement. Shows only the time when it happened
+ * today, and adds the day/month for older readings so a silent sensor is easy to spot.
+ */
+fun measuredAtText(timestampMs: Long, nowMs: Long): String {
+    val then = java.util.Calendar.getInstance().apply { timeInMillis = timestampMs }
+    val now = java.util.Calendar.getInstance().apply { timeInMillis = nowMs }
+    val sameDay = then.get(java.util.Calendar.YEAR) == now.get(java.util.Calendar.YEAR) &&
+                  then.get(java.util.Calendar.DAY_OF_YEAR) == now.get(java.util.Calendar.DAY_OF_YEAR)
+    val pattern = if (sameDay) "HH:mm:ss" else "dd/MM HH:mm"
+    return java.text.SimpleDateFormat(pattern, java.util.Locale.getDefault()).format(then.time)
+}
 
 @Composable
 fun TireCard(
@@ -252,8 +277,8 @@ fun TireCard(
             horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.SpaceEvenly) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.Center) {
                 Text(tireLabel(title), color = if (isStale) Color(0xFF777788) else Color(0xFFEEEEFF),
-                    fontSize = 14.sp, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center)
-                if (isStale) { Spacer(Modifier.width(4.dp)); Text("⚠", color = Color(0xFFFF8C00), fontSize = 13.sp) }
+                    fontSize = 17.sp, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center)
+                if (isStale) { Spacer(Modifier.width(4.dp)); Text("⚠", color = Color(0xFFFF8C00), fontSize = 16.sp) }
             }
             if (data != null) {
                 val pressStr = if (useBar) stringResource(R.string.pressure_bar, data.pressurePsi / 14.5038) + trendArrow(trend)
@@ -263,10 +288,10 @@ fun TireCard(
                               else stringResource(R.string.temp_celsius, data.temperatureC)
 
                 Text(pressStr, color = if (isStale) pressColor.copy(alpha = 0.6f) else pressColor,
-                    fontSize = 27.sp, fontWeight = FontWeight.Black, textAlign = TextAlign.Center)
+                    fontSize = 32.sp, fontWeight = FontWeight.Black, textAlign = TextAlign.Center)
                 Text(tempStr,
                     color = if (isStale) tempColor(data.temperatureC).copy(alpha = 0.5f) else tempColor(data.temperatureC),
-                    fontSize = 18.sp, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center)
+                    fontSize = 22.sp, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center)
                 val statusLabel = when {
                     isStale                            -> stringResource(R.string.status_signal_lost)
                     alarmKey?.endsWith(":Low") == true -> stringResource(R.string.status_low_pressure)
@@ -284,11 +309,13 @@ fun TireCard(
                     else                  -> AccentGreen
                 }
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                    Text(statusLabel, color = statusColor, fontSize = 16.sp, fontWeight = FontWeight.ExtraBold, textAlign = TextAlign.Center)
-                    Text(if (data.isLowBattery) "🪫" else "🔋", fontSize = 16.sp)
+                    Text(statusLabel, color = statusColor, fontSize = 19.sp, fontWeight = FontWeight.ExtraBold, textAlign = TextAlign.Center)
+                    Text(if (data.isLowBattery) "🪫" else "🔋", fontSize = 19.sp)
                 }
 
-                // Sensor state heuristics & age indicator (diagnostic dot)
+                // Sensor state heuristics & age indicator (diagnostic dot).
+                // Based on frame receipt (lastUpdatedMs): if the receiver stops sending
+                // frames for a tyre, the USB link or the sensor has dropped.
                 val ageSec = ((currentTime - data.lastUpdatedMs) / 1000L).toInt()
                 val diagLabel = when {
                     ageSec > 300 -> stringResource(R.string.diag_offline)
@@ -317,13 +344,13 @@ fun TireCard(
                     Text(
                         text = "●",
                         color = diagColor.copy(alpha = finalAlpha),
-                        fontSize = 11.sp,
+                        fontSize = 13.sp,
                         fontWeight = FontWeight.Bold
                     )
                     Text(
                         text = diagLabel,
                         color = diagColor.copy(alpha = finalAlpha),
-                        fontSize = 12.sp,
+                        fontSize = 14.sp,
                         fontWeight = FontWeight.Bold
                     )
                     Spacer(modifier = Modifier.width(2.dp))
@@ -335,17 +362,32 @@ fun TireCard(
                     Text(
                         text = "($ageText)",
                         color = Color(0x99FFFFFF),
-                        fontSize = 11.sp
+                        fontSize = 13.sp
                     )
                 }
 
                 if (isSnoozed) {
                     Text(if (minutesLeft < 0) stringResource(R.string.snooze_restart) else stringResource(R.string.snooze_minutes, minutesLeft),
-                        color = Color(0xFFFFD600), fontSize = 11.sp, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center)
+                        color = Color(0xFFFFD600), fontSize = 13.sp, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center)
                 }
+
+                // Absolute time of the last measurement, so it is obvious at a glance
+                // whether a tyre is reporting late (or not at all).
+                val measuredColor = when {
+                    isStale        -> Color(0xFFFF8C00)
+                    ageSec >= 80   -> Color(0xFFFFAA00)
+                    else           -> Color(0x99FFFFFF)
+                }
+                Text(
+                    text = stringResource(R.string.last_update_time, measuredAtText(data.lastReportMs, currentTime)),
+                    color = measuredColor,
+                    fontSize = 13.sp,
+                    fontWeight = FontWeight.Medium,
+                    textAlign = TextAlign.Center
+                )
             } else {
-                Text("⟳", color = Accent.copy(alpha = breathAlpha), fontSize = 26.sp, fontWeight = FontWeight.Bold)
-                Text(stringResource(R.string.searching), color = Color(0xFF555577).copy(alpha = breathAlpha), fontSize = 13.sp)
+                Text("⟳", color = Accent.copy(alpha = breathAlpha), fontSize = 30.sp, fontWeight = FontWeight.Bold)
+                Text(stringResource(R.string.searching), color = Color(0xFF555577).copy(alpha = breathAlpha), fontSize = 15.sp)
             }
         }
     }

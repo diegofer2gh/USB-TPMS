@@ -1,3 +1,15 @@
+# Changelog - v1.16 Fifth tyre, manual sensor IDs, quieter USB prompts (2026-12-15)
+
+* **Fifth (spare) tyre:** the dashboard, pairing screen and alarm engine now understand the protocol's spare-wheel position (`0x05`). It is opt-in: enable **Settings → Spare Tyre** to show and monitor a fifth card. A spare sensor that stays silent is never treated as "offline" and is excluded from slow-leak detection (it only wakes up sporadically), but low/high pressure, temperature, fast-leak and low-battery alarms still apply.
+* **Manual sensor ID entry:** in **ID Study**, each position's sensor ID is now shown and can be tapped to type the 8-hex-character ID of a replacement sensor. It is written to the receiver with the `55 AA 0A 05 <pos> <id0..3> <chk>` command, so a failed sensor can be swapped for a new one (with a different ID) without the unscrew/screw dance. The query-ID mapping (positions 1..5) and the state mapping (0x00/0x01/0x10/0x11/0x05) are handled separately, so the spare's ID is read correctly too. IDs are also persisted locally.
+* **Fewer USB prompts:** the USB permission answer is remembered (`UsbPermissionStore`). A **denial is never asked again**, a grant is reused automatically, and the service asks at most once per session (plus on a fresh plug-in) instead of every 5 s retry. The notification permission is also requested at most once.
+* **Last-reading time per tyre:** each card now shows the time of the sensor's last fresh measurement (`Last reading: HH:mm:ss`, or `dd/MM HH:mm` if it is not from today). Because the receiver keeps re-broadcasting its cache, this timestamp only advances when the sensor really reports (no-signal status bit clear and values changed), so a tyre that has stopped reporting is immediately visible. The diagnostic dot, "stale" grey-out and the offline alarm now use this same timestamp.
+* **Readability:** icon and text sizes across the dashboard, pairing and settings screens are increased to match the original project (titles 24–26 sp, readings 32 sp, labels 15–19 sp, buttons 56 dp).
+* **New app icon:** a proper TPMS icon (tyre with a pressure gauge) replaces the old "TPMS" text bitmap. Added a vector adaptive icon (API 26+) plus regenerated PNG fallbacks.
+* Version 1.16 (16). Adds unit tests for the spare position, the query-ID mapping and the write-ID frame.
+
+---
+
 # Changelog - v1.15 Own application ID (2026-12-14)
 
 * **Package rename:** `namespace` / `applicationId` are now **`com.die2ff.usbtpms`** (source tree moved from `com/example/tpms` to `com/die2ff/usbtpms`). The app is fully decoupled from the upstream project. Version 1.15 (15).

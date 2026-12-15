@@ -14,6 +14,7 @@
     <string name="tire_front_right">Delantera der.</string>
     <string name="tire_rear_left">Trasera izq.</string>
     <string name="tire_rear_right">Trasera der.</string>
+    <string name="tire_spare">Repuesto</string>
 
     <!-- Readings -->
     <string name="pressure_bar">%1$.2f bar</string>
@@ -39,6 +40,7 @@
     <string name="age_live">en vivo</string>
     <string name="age_seconds">%1$ds</string>
     <string name="age_minutes">%1$dm</string>
+    <string name="last_update_time">Última lectura: %1$s</string>
     <string name="searching">Buscando…</string>
 
     <!-- Snooze -->
@@ -59,6 +61,9 @@
     <string name="section_calibration">📐  Calibración de sensores</string>
     <string name="section_updates">🔄  Actualizaciones</string>
     <string name="section_thresholds">🔔  Umbrales de alarma</string>
+    <string name="section_spare">🚙  Neumático de repuesto</string>
+    <string name="spare_enable_label">Mostrar y vigilar el neumático de repuesto</string>
+    <string name="spare_enable_desc">Añade una quinta tarjeta para el sensor de la rueda de repuesto (posición 0x05).</string>
     <string name="pressure_unit">Unidad de presión</string>
     <string name="unit_bar">BAR</string>
     <string name="unit_psi">PSI</string>
@@ -102,6 +107,15 @@
     <string name="pairing_tire_short_fr">DD</string>
     <string name="pairing_tire_short_rl">TI</string>
     <string name="pairing_tire_short_rr">TD</string>
+    <string name="pairing_tire_short_sp">RE</string>
+    <string name="pairing_read_ids">🔄 Leer IDs</string>
+    <string name="sensor_id_value">ID: %1$s</string>
+    <string name="sensor_id_none">ID: — (toca para poner)</string>
+    <string name="sensor_id_dialog_title">ID del sensor — %1$s</string>
+    <string name="sensor_id_dialog_help">Introduce el ID hexadecimal de 8 caracteres del sensor (impreso en el sensor o su caja) y toca Escribir. Así se registra un sensor de repuesto sin desenroscarlo de la válvula.</string>
+    <string name="sensor_id_label">ID del sensor</string>
+    <string name="sensor_id_invalid">El ID debe tener exactamente 8 caracteres hexadecimales (0-9, A-F).</string>
+    <string name="sensor_id_write">Escribir</string>
 
     <!-- In-app updates -->
     <string name="update_available">🔄  Actualización disponible</string>

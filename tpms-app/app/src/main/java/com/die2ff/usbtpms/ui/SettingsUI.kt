@@ -83,6 +83,7 @@ fun SettingsUI(onBack: () -> Unit) {
     var calibrationExpanded by remember { mutableStateOf(true) }
     var thresholdsExpanded by remember { mutableStateOf(true) }
     var updatesExpanded by remember { mutableStateOf(true) }
+    var spareExpanded by remember { mutableStateOf(true) }
 
     val displaySection: @Composable ColumnScope.() -> Unit = {
         SettingsSectionHeader(stringResource(R.string.section_display), displayExpanded) { displayExpanded = !displayExpanded }
@@ -91,8 +92,8 @@ fun SettingsUI(onBack: () -> Unit) {
             Column(modifier = Modifier.fillMaxWidth().background(Surface1, RoundedCornerShape(12.dp)).padding(12.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
                     Column(modifier = Modifier.weight(1f)) {
-                        Text(stringResource(R.string.pressure_unit), color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.Medium)
-                        Text(stringResource(if (useBar) R.string.unit_bar else R.string.unit_psi), color = Accent, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                        Text(stringResource(R.string.pressure_unit), color = Color.White, fontSize = 17.sp, fontWeight = FontWeight.Medium)
+                        Text(stringResource(if (useBar) R.string.unit_bar else R.string.unit_psi), color = Accent, fontSize = 15.sp, fontWeight = FontWeight.Bold)
                     }
                     Switch(checked = useBar, onCheckedChange = { TpmsManager.setUseBar(it) },
                         colors = SwitchDefaults.colors(checkedThumbColor = AccentGreen, checkedTrackColor = AccentGreen.copy(alpha = 0.4f)))
@@ -102,8 +103,8 @@ fun SettingsUI(onBack: () -> Unit) {
                 Spacer(modifier = Modifier.height(10.dp))
                 Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
                     Column(modifier = Modifier.weight(1f)) {
-                        Text(stringResource(R.string.temperature_unit), color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.Medium)
-                        Text(stringResource(if (useFahrenheit) R.string.unit_fahrenheit else R.string.unit_celsius), color = Accent, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                        Text(stringResource(R.string.temperature_unit), color = Color.White, fontSize = 17.sp, fontWeight = FontWeight.Medium)
+                        Text(stringResource(if (useFahrenheit) R.string.unit_fahrenheit else R.string.unit_celsius), color = Accent, fontSize = 15.sp, fontWeight = FontWeight.Bold)
                     }
                     Switch(checked = useFahrenheit, onCheckedChange = { TpmsManager.setUseFahrenheit(it) },
                         colors = SwitchDefaults.colors(checkedThumbColor = AccentGreen, checkedTrackColor = AccentGreen.copy(alpha = 0.4f)))
@@ -117,8 +118,8 @@ fun SettingsUI(onBack: () -> Unit) {
         if (soundExpanded) {
             Column(modifier = Modifier.fillMaxWidth().background(Surface1, RoundedCornerShape(12.dp)).padding(12.dp),
                 verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text(stringResource(R.string.current_sound), color = Color(0xFF9999AA), fontSize = 12.sp)
-                Text(soundName, color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.Bold, maxLines = 1)
+                Text(stringResource(R.string.current_sound), color = Color(0xFF9999AA), fontSize = 15.sp)
+                Text(soundName, color = Color.White, fontSize = 17.sp, fontWeight = FontWeight.Bold, maxLines = 1)
                 Button(
                     onClick = {
                         val intent = Intent(RingtoneManager.ACTION_RINGTONE_PICKER).apply {
@@ -132,9 +133,9 @@ fun SettingsUI(onBack: () -> Unit) {
                     },
                     colors = ButtonDefaults.buttonColors(containerColor = Surface3),
                     shape = RoundedCornerShape(8.dp),
-                    modifier = Modifier.fillMaxWidth().height(36.dp),
+                    modifier = Modifier.fillMaxWidth().height(48.dp),
                     contentPadding = PaddingValues(0.dp)
-                ) { Text(stringResource(R.string.select_sound), color = Color.White, fontSize = 13.sp) }
+                ) { Text(stringResource(R.string.select_sound), color = Color.White, fontSize = 16.sp) }
             }
         }
     }
@@ -142,15 +143,35 @@ fun SettingsUI(onBack: () -> Unit) {
     val calibrationSection: @Composable ColumnScope.() -> Unit = {
         SettingsSectionHeader(stringResource(R.string.section_calibration), calibrationExpanded) { calibrationExpanded = !calibrationExpanded }
         if (calibrationExpanded) {
+            val spareEnabled by TpmsManager.spareEnabled.collectAsState()
             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     CalibrationItem(stringResource(R.string.pairing_tire_short_fl), 0, useBar)
                     CalibrationItem(stringResource(R.string.pairing_tire_short_rl), 16, useBar)
+                    if (spareEnabled) CalibrationItem(stringResource(R.string.pairing_tire_short_sp), 5, useBar)
                 }
                 Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     CalibrationItem(stringResource(R.string.pairing_tire_short_fr), 1, useBar)
                     CalibrationItem(stringResource(R.string.pairing_tire_short_rr), 17, useBar)
                 }
+            }
+        }
+    }
+
+    val spareSection: @Composable ColumnScope.() -> Unit = {
+        SettingsSectionHeader(stringResource(R.string.section_spare), spareExpanded) { spareExpanded = !spareExpanded }
+        if (spareExpanded) {
+            val spareEnabled by TpmsManager.spareEnabled.collectAsState()
+            Row(
+                modifier = Modifier.fillMaxWidth().background(Surface1, RoundedCornerShape(12.dp)).padding(14.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(stringResource(R.string.spare_enable_label), color = Color.White, fontSize = 17.sp, fontWeight = FontWeight.Medium)
+                    Text(stringResource(R.string.spare_enable_desc), color = Color(0xFF9999AA), fontSize = 14.sp)
+                }
+                Switch(checked = spareEnabled, onCheckedChange = { TpmsManager.setSpareEnabled(it) },
+                    colors = SwitchDefaults.colors(checkedThumbColor = AccentGreen, checkedTrackColor = AccentGreen.copy(alpha = 0.4f)))
             }
         }
     }
@@ -198,16 +219,16 @@ fun SettingsUI(onBack: () -> Unit) {
                     TpmsManager.resetCalibration()
                 },
                 colors = ButtonDefaults.buttonColors(containerColor = Surface3),
-                shape = RoundedCornerShape(12.dp), modifier = Modifier.weight(1f).height(44.dp),
+                shape = RoundedCornerShape(12.dp), modifier = Modifier.weight(1f).height(52.dp),
                 contentPadding = PaddingValues(0.dp)
-            ) { Text(stringResource(R.string.reset_defaults), color = Color.White, fontSize = 13.sp) }
+            ) { Text(stringResource(R.string.reset_defaults), color = Color.White, fontSize = 16.sp) }
             Button(
                 onClick = { TpmsManager.setTestingSound(!isTesting) },
                 colors = ButtonDefaults.buttonColors(
                     containerColor = if (isTesting) Color(0xFFC62828) else Surface3),
-                shape = RoundedCornerShape(12.dp), modifier = Modifier.weight(1f).height(44.dp),
+                shape = RoundedCornerShape(12.dp), modifier = Modifier.weight(1f).height(52.dp),
                 contentPadding = PaddingValues(0.dp)
-            ) { Text(stringResource(if (isTesting) R.string.stop else R.string.test_alarm), color = Color.White, fontSize = 13.sp) }
+            ) { Text(stringResource(if (isTesting) R.string.stop else R.string.test_alarm), color = Color.White, fontSize = 16.sp) }
         }
     }
 
@@ -221,11 +242,12 @@ fun SettingsUI(onBack: () -> Unit) {
                 modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()),
                 verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
-                Text(stringResource(R.string.settings_title), color = Color.White, fontSize = 22.sp,
+                Text(stringResource(R.string.settings_title), color = Color.White, fontSize = 26.sp,
                     fontWeight = FontWeight.ExtraBold, modifier = Modifier.padding(bottom = 2.dp))
                 displaySection()
                 soundSection()
                 calibrationSection()
+                spareSection()
                 thresholdsSection()
                 updatesSection()
                 Spacer(modifier = Modifier.height(4.dp))
@@ -233,8 +255,8 @@ fun SettingsUI(onBack: () -> Unit) {
                     onClick = onBack,
                     colors = ButtonDefaults.buttonColors(containerColor = Surface2),
                     shape = RoundedCornerShape(12.dp),
-                    modifier = Modifier.fillMaxWidth().height(48.dp)
-                ) { Text(stringResource(R.string.return_to_dashboard), color = Color.White, fontSize = 15.sp) }
+                    modifier = Modifier.fillMaxWidth().height(56.dp)
+                ) { Text(stringResource(R.string.return_to_dashboard), color = Color.White, fontSize = 17.sp) }
             }
         } else {
             Row(modifier = Modifier.fillMaxSize(), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
@@ -242,16 +264,17 @@ fun SettingsUI(onBack: () -> Unit) {
                     modifier = Modifier.weight(1f).fillMaxHeight().verticalScroll(rememberScrollState()),
                     verticalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
-                    Text(stringResource(R.string.settings_title), color = Color.White, fontSize = 22.sp,
+                    Text(stringResource(R.string.settings_title), color = Color.White, fontSize = 26.sp,
                         fontWeight = FontWeight.ExtraBold, modifier = Modifier.padding(bottom = 2.dp))
                     displaySection()
                     soundSection()
                     calibrationSection()
+                    spareSection()
                     updatesSection()
                 }
                 Column(
                     modifier = Modifier.weight(1.2f).fillMaxHeight()
-                        .padding(bottom = 60.dp).verticalScroll(rememberScrollState()),
+                        .padding(bottom = 64.dp).verticalScroll(rememberScrollState()),
                     verticalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
                     thresholdsSection()
@@ -261,8 +284,8 @@ fun SettingsUI(onBack: () -> Unit) {
                 onClick = onBack,
                 colors = ButtonDefaults.buttonColors(containerColor = Surface2),
                 shape = RoundedCornerShape(12.dp),
-                modifier = Modifier.align(Alignment.BottomEnd).width(220.dp).height(48.dp)
-            ) { Text(stringResource(R.string.return_to_dashboard), color = Color.White, fontSize = 15.sp) }
+                modifier = Modifier.align(Alignment.BottomEnd).width(240.dp).height(56.dp)
+            ) { Text(stringResource(R.string.return_to_dashboard), color = Color.White, fontSize = 17.sp) }
         }
         }
     }
@@ -277,11 +300,11 @@ private fun SettingsSectionHeader(title: String, isExpanded: Boolean, onToggle: 
             .clickable { onToggle() }
             .padding(vertical = 4.dp)
     ) {
-        Text(title, color = Color(0xFF7788AA), fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+        Text(title, color = Color(0xFF7788AA), fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
         Spacer(modifier = Modifier.width(8.dp))
         HorizontalDivider(modifier = Modifier.weight(1f), color = Color(0x22FFFFFF))
         Spacer(modifier = Modifier.width(8.dp))
-        Text(if (isExpanded) "▲" else "▼", color = Accent, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+        Text(if (isExpanded) "▲" else "▼", color = Accent, fontSize = 14.sp, fontWeight = FontWeight.Bold)
     }
 }
 
@@ -337,9 +360,9 @@ fun SettingStepper(
     Column(modifier = Modifier.fillMaxWidth().background(Surface1, RoundedCornerShape(12.dp)).padding(12.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Column(modifier = Modifier.weight(1f)) {
-                Text(title, color = Color(0xFF9999AA), fontSize = 13.sp)
+                Text(title, color = Color(0xFF9999AA), fontSize = 16.sp)
                 Spacer(modifier = Modifier.height(2.dp))
-                Text(displayValue, color = Color.White, fontSize = 20.sp, fontWeight = FontWeight.Bold)
+                Text(displayValue, color = Color.White, fontSize = 24.sp, fontWeight = FontWeight.Bold)
             }
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 HoldButton("-") { onStepClick(false) }
@@ -419,7 +442,7 @@ fun HoldButton(text: String, onStep: () -> Unit) {
     val scope = rememberCoroutineScope()
     val view = LocalView.current
     Box(
-        modifier = Modifier.size(44.dp).background(Surface3, RoundedCornerShape(8.dp))
+        modifier = Modifier.size(52.dp).background(Surface3, RoundedCornerShape(8.dp))
             .pointerInput(Unit) {
                 awaitEachGesture {
                     val down = awaitFirstDown(requireUnconsumed = false); down.consume()
@@ -432,7 +455,7 @@ fun HoldButton(text: String, onStep: () -> Unit) {
                 }
             },
         contentAlignment = Alignment.Center
-    ) { Text(text, color = Color.White, fontSize = 24.sp, fontWeight = FontWeight.Bold) }
+    ) { Text(text, color = Color.White, fontSize = 28.sp, fontWeight = FontWeight.Bold) }
 }
 
 @Composable
@@ -456,7 +479,7 @@ fun CalibrationItem(label: String, position: Int, useBar: Boolean) {
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.SpaceBetween
     ) {
-        Text(displayText, color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
+        Text(displayText, color = Color.White, fontSize = 15.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
             HoldButtonMini("-") { TpmsManager.adjustCalibration(position, isIncrement = false) }
             HoldButtonMini("+") { TpmsManager.adjustCalibration(position, isIncrement = true) }
@@ -470,7 +493,7 @@ fun HoldButtonMini(text: String, onStep: () -> Unit) {
     val scope = rememberCoroutineScope()
     val view = LocalView.current
     Box(
-        modifier = Modifier.size(30.dp).background(Surface3, RoundedCornerShape(6.dp))
+        modifier = Modifier.size(38.dp).background(Surface3, RoundedCornerShape(6.dp))
             .pointerInput(Unit) {
                 awaitEachGesture {
                     val down = awaitFirstDown(requireUnconsumed = false); down.consume()
@@ -483,5 +506,5 @@ fun HoldButtonMini(text: String, onStep: () -> Unit) {
                 }
             },
         contentAlignment = Alignment.Center
-    ) { Text(text, color = Color.White, fontSize = 18.sp, fontWeight = FontWeight.Bold) }
+    ) { Text(text, color = Color.White, fontSize = 22.sp, fontWeight = FontWeight.Bold) }
 }

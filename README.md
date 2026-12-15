@@ -23,10 +23,12 @@ Designed specifically to replace the unstable, crash-prone "StoreBao" applicatio
 * **Interactive Dashboard:**
   * Live PSI / BAR pressure readings with dynamic trend arrows (▲ rising / ▼ falling).
   * Real-time temperature (°C / °F) with dynamic thermal color coding.
+  * **Last-reading time per tyre:** each card shows when that sensor last reported fresh data (with day/month if it is not from today), so a tyre that has stopped reporting is obvious at a glance.
   * Sensor battery health indicators (🔋 / 🪫).
   * Sensor diagnostic status (Running, Idle, Signal Drop).
 * **Sensor Calibration:** Fine-tune individual tire pressure offsets (±0.50 BAR / ±7.0 PSI) directly from the settings to calibrate against workshop pressure gauges.
-* **Sensor ID Pairing Wizard:** Step-by-step on-screen pairing guide ("ID Study") to easily pair replacement sensors.
+* **Optional Fifth Tyre (Spare):** enable the spare-wheel sensor in settings to show and monitor a fifth card (position `0x05`).
+* **Sensor ID Pairing Wizard:** step-by-step on-screen pairing guide ("ID Study") to easily pair replacement sensors. Each position's sensor ID is shown and can be edited to **write a new sensor's ID manually**, so a failed sensor can be replaced without the unscrew/screw dance.
 * **In-App Updates:** Checks this repository's GitHub releases over the head unit's own internet connection and installs them after confirmation.
 * **Multi-language:** Ships in English and **Spanish (Spain)** using standard Android resources (`values/`, `values-es-rES/`); the UI follows the system language.
 * **Head-unit friendly layout:** On short landscape screens the dashboard, settings and pairing screens scroll instead of clipping at the bottom.
@@ -73,10 +75,11 @@ Example: 55 AA 08 01 47 47 00 F6
 
 | Command | Frame Format | Description |
 |:---|:---|:---|
-| **Start Pairing** | `55 AA 06 01 <pos> <chk>` | Commands the dongle into pairing mode for position (`00`, `01`, `10`, `11`) |
+| **Start Pairing** | `55 AA 06 01 <pos> <chk>` | Commands the dongle into pairing mode for position (`00`, `01`, `10`, `11`, `05`) |
 | **Pairing ACK** | `55 AA 06 02 <pos> <chk>` | Dongle confirmation when a new sensor has paired |
 | **Stop Pairing** | `55 AA 06 06 00 <chk>` | Exits hardware pairing mode |
-| **Query Sensor IDs** | `55 AA 06 07 00 <chk>` | Requests stored sensor hardware IDs |
+| **Query Sensor IDs** | `55 AA 06 07 00 <chk>` | Requests stored sensor hardware IDs (answered with `55 AA 09 <n> <id0..3> <chk>`, `n` = 1..5) |
+| **Write Sensor ID** | `55 AA 0A 05 <pos> <id0..3> <chk>` | Stores a sensor hardware ID for a position (`pos` uses `00/01/10/11/05`) |
 | **Dongle Reset** | `55 AA 06 58 55 <chk>` | Reboots the USB receiver |
 
 ---
@@ -124,11 +127,21 @@ Tap the **Settings ⚙️** button at the bottom of the dashboard:
 
 ### 5. Pairing a New Sensor ("ID Study")
 1. Tap **ID Study 🔔** on the dashboard.
-2. Select the tire position you wish to pair (`FL`, `FR`, `RL`, or `RR`).
+2. Select the tire position you wish to pair (`FL`, `FR`, `RL`, `RR` or the `SP` spare).
 3. Follow the wizard steps:
    * **Step 1:** Unscrew the sensor from the tire valve stem (the system will detect the rapid drop).
    * **Step 2:** Screw the sensor back onto the valve stem tightly.
 4. When paired, a success chime sounds and the card highlights in green with `✅ Paired!`.
+
+**Replacing a sensor by ID:** each position card shows its current sensor ID. Tap the ID
+to type the 8-hex-character ID printed on a replacement sensor and press **Write**. The
+receiver registers it immediately, so you can swap a broken sensor for a new one (with a
+different ID) without removing it from the valve.
+
+### 5b. Spare Tyre
+* Enable **Settings → Spare Tyre** to show a fifth card for the spare-wheel sensor.
+* The spare sensor only transmits when its pressure changes or the wheel turns, so it is
+  never reported as "offline". Pressure, temperature, fast-leak and battery alarms still apply.
 
 ### 6. App Updates
 * When the head unit is online (Wi-Fi or phone hotspot), the app checks for a new release at most every 6 hours.

@@ -39,10 +39,13 @@ class MainActivity : ComponentActivity() {
                     if (intent.getBooleanExtra(UsbManager.EXTRA_PERMISSION_GRANTED, false)) {
                         device?.let {
                             Log.d("MainActivity", "Permission granted for device $it")
+                            UsbPermissionStore.recordDecision(context, it, granted = true)
                             sendBroadcast(Intent("com.die2ff.usbtpms.ACTION_CONNECT_USB").setPackage(packageName))
                         }
                     } else {
                         Log.d("MainActivity", "Permission denied for device $device")
+                        // Remember the denial so the dialog is not shown again on every launch.
+                        UsbPermissionStore.recordDecision(context, device, granted = false)
                         Toast.makeText(context, context.getString(R.string.toast_usb_permission_denied), Toast.LENGTH_LONG).show()
                     }
                 }
@@ -141,7 +144,13 @@ class MainActivity : ComponentActivity() {
     private fun checkNotificationPermission() {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
             if (checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS) != android.content.pm.PackageManager.PERMISSION_GRANTED) {
-                requestPermissions(arrayOf(android.Manifest.permission.POST_NOTIFICATIONS), 101)
+                // Android only shows this dialog a limited number of times and remembers
+                // the answer, so we guard it ourselves to ask at most once per install.
+                val prefs = getSharedPreferences("tpms_usb", Context.MODE_PRIVATE)
+                if (!prefs.getBoolean("notification_permission_asked", false)) {
+                    prefs.edit().putBoolean("notification_permission_asked", true).apply()
+                    requestPermissions(arrayOf(android.Manifest.permission.POST_NOTIFICATIONS), 101)
+                }
             }
         }
     }
@@ -156,19 +165,24 @@ class MainActivity : ComponentActivity() {
         } ?: availableDrivers.first()
 
         val device = driver.device
-        if (!manager.hasPermission(device)) {
-            val flags = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-                PendingIntent.FLAG_MUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
-            } else {
-                PendingIntent.FLAG_UPDATE_CURRENT
-            }
-            // Explicit package: Android 14+ rejects mutable PendingIntents wrapping implicit intents.
-            val permissionIntent = PendingIntent.getBroadcast(
-                this, 0, Intent(ACTION_USB_PERMISSION).setPackage(packageName), flags
-            )
-            manager.requestPermission(device, permissionIntent)
-        } else {
+        if (manager.hasPermission(device)) {
             sendBroadcast(Intent("com.die2ff.usbtpms.ACTION_CONNECT_USB").setPackage(packageName))
+            return
         }
+
+        // If the user already said "no", never nag again. If the user said "yes" before,
+        // the framework grant may have been revoked by a reboot; in that case we ask once
+        // more (Android requires it) but do not treat it as a new question each launch.
+        if (UsbPermissionStore.wasDenied(this, device)) {
+            Log.d("MainActivity", "USB permission previously denied — not asking again")
+            return
+        }
+
+        val flags = UsbPermissionStore.pendingIntentFlags()
+        // Explicit package: Android 14+ rejects mutable PendingIntents wrapping implicit intents.
+        val permissionIntent = PendingIntent.getBroadcast(
+            this, 0, Intent(ACTION_USB_PERMISSION).setPackage(packageName), flags
+        )
+        manager.requestPermission(device, permissionIntent)
     }
 }

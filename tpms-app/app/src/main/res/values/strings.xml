@@ -13,6 +13,7 @@
     <string name="tire_front_right">Front Right</string>
     <string name="tire_rear_left">Rear Left</string>
     <string name="tire_rear_right">Rear Right</string>
+    <string name="tire_spare">Spare</string>
 
     <!-- Readings -->
     <string name="pressure_bar">%1$.2f Bar</string>
@@ -38,6 +39,7 @@
     <string name="age_live">live</string>
     <string name="age_seconds">%1$ds</string>
     <string name="age_minutes">%1$dm</string>
+    <string name="last_update_time">Last reading: %1$s</string>
     <string name="searching">Searching…</string>
 
     <!-- Snooze -->
@@ -58,6 +60,9 @@
     <string name="section_calibration">📐  Sensor Calibration</string>
     <string name="section_updates">🔄  App Updates</string>
     <string name="section_thresholds">🔔  Alarm Thresholds</string>
+    <string name="section_spare">🚙  Spare Tyre</string>
+    <string name="spare_enable_label">Show and monitor spare tyre</string>
+    <string name="spare_enable_desc">Adds a fifth tyre card for the spare-wheel sensor (position 0x05).</string>
     <string name="pressure_unit">Pressure Unit</string>
     <string name="unit_bar">BAR</string>
     <string name="unit_psi">PSI</string>
@@ -101,6 +106,15 @@
     <string name="pairing_tire_short_fr">FR</string>
     <string name="pairing_tire_short_rl">RL</string>
     <string name="pairing_tire_short_rr">RR</string>
+    <string name="pairing_tire_short_sp">SP</string>
+    <string name="pairing_read_ids">🔄 Read IDs</string>
+    <string name="sensor_id_value">ID: %1$s</string>
+    <string name="sensor_id_none">ID: — (tap to set)</string>
+    <string name="sensor_id_dialog_title">Sensor ID — %1$s</string>
+    <string name="sensor_id_dialog_help">Enter the 8-character hexadecimal ID of the sensor (printed on the sensor or its box) and tap Write. This registers a replacement sensor without removing it from the valve.</string>
+    <string name="sensor_id_label">Sensor ID</string>
+    <string name="sensor_id_invalid">The ID must be exactly 8 hex characters (0-9, A-F).</string>
+    <string name="sensor_id_write">Write</string>
 
     <!-- In-app updates -->
     <string name="update_available">🔄  Update available</string>

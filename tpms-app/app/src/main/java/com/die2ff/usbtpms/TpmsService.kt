@@ -46,6 +46,11 @@ class TpmsService : Service() {
     private var writeJob: Job? = null
     private var alarmJob: Job? = null
 
+    // The USB permission dialog is a system dialog we cannot suppress. We only show it
+    // once per service lifetime (and never again after the user denied it) so the head
+    // unit does not keep popping it up at every retry / boot.
+    @Volatile private var permissionRequestedThisSession = false
+
     private val mainHandler = Handler(Looper.getMainLooper())
     // Alarm state
     @Volatile private var isAlarmActive = false
@@ -89,9 +94,13 @@ class TpmsService : Service() {
             }
             if (granted) {
                 Log.i("TpmsService", "USB permission GRANTED for ${device?.deviceName}")
+                UsbPermissionStore.recordDecision(this@TpmsService, device, granted = true)
                 connectUsb()
             } else {
                 Log.w("TpmsService", "USB permission DENIED for ${device?.deviceName}")
+                // Remember the denial so the service does not keep re-opening the dialog
+                // on every retry, every boot and every app launch.
+                UsbPermissionStore.recordDecision(this@TpmsService, device, granted = false)
             }
         }
     }
@@ -105,6 +114,8 @@ class TpmsService : Service() {
                 UsbManager.ACTION_USB_DEVICE_ATTACHED,
                 "com.die2ff.usbtpms.ACTION_CONNECT_USB" -> {
                     Log.d("TpmsService", "USB attach event — connecting...")
+                    // A fresh plug-in is an explicit user action: allow one new prompt.
+                    permissionRequestedThisSession = false
                     connectUsb()
                 }
                 UsbManager.ACTION_USB_DEVICE_DETACHED -> {
@@ -236,11 +247,18 @@ class TpmsService : Service() {
         // *** KEY FIX: if we don't have permission, REQUEST it from the service ***
         if (!manager.hasPermission(device)) {
             if (!requestPermission) return
+            // Respect a previous "deny": never show the USB dialog again.
+            if (UsbPermissionStore.wasDenied(this, device)) {
+                Log.d("TpmsService", "USB permission was denied by the user — not asking again")
+                return
+            }
+            // Ask at most once per service session. Android re-revokes the grant on reboot,
+            // so after a reboot we must ask again — but we must not spam the dialog on every
+            // 5-second retry while the user has not answered yet.
+            if (permissionRequestedThisSession) return
+            permissionRequestedThisSession = true
             Log.d("TpmsService", "No USB permission — requesting from service...")
-            val flags = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S)
-                PendingIntent.FLAG_MUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
-            else
-                PendingIntent.FLAG_UPDATE_CURRENT
+            val flags = UsbPermissionStore.pendingIntentFlags()
             val intent = Intent(ACTION_USB_PERMISSION).setPackage(packageName)
             val pi = PendingIntent.getBroadcast(this, 2, intent, flags)
             manager.requestPermission(device, pi)
@@ -363,12 +381,14 @@ class TpmsService : Service() {
             return
         }
 
-        val tires = listOf(
-            TireNames.FRONT_LEFT  to state.frontLeft,
-            TireNames.FRONT_RIGHT to state.frontRight,
-            TireNames.REAR_LEFT   to state.rearLeft,
-            TireNames.REAR_RIGHT  to state.rearRight
-        )
+        val tires = buildList {
+            add(TireNames.FRONT_LEFT to state.frontLeft)
+            add(TireNames.FRONT_RIGHT to state.frontRight)
+            add(TireNames.REAR_LEFT to state.rearLeft)
+            add(TireNames.REAR_RIGHT to state.rearRight)
+            // The fifth (spare) tyre is only monitored when the user enables it.
+            if (TpmsManager.spareEnabled.value) add(TireNames.SPARE to state.spare)
+        }
 
         val lowPsi        = TpmsManager.lowPressurePsi.value
         val highPsi       = TpmsManager.highPressurePsi.value
@@ -391,13 +411,7 @@ class TpmsService : Service() {
             }
 
             // 1. Skip sensor if it is currently in pairing mode
-            val positionCode = when (name) {
-                TireNames.FRONT_LEFT -> 0
-                TireNames.FRONT_RIGHT -> 1
-                TireNames.REAR_LEFT -> 16
-                TireNames.REAR_RIGHT -> 17
-                else -> -1
-            }
+            val positionCode = TireNames.positionCode(name)
             if (pairingPositionCode != null && pairingPositionCode == positionCode) {
                 TpmsManager.updateActiveAlarm(name, null)
                 continue // Do not check alarms for this tire while it is pairing!
@@ -438,8 +452,10 @@ class TpmsService : Service() {
                                else               getString(R.string.alarm_temp_celsius, tireLabel(name), tire.temperatureC)
             }
             // 5. Slow Leak Alarm
+            //    The spare sensor only wakes up sporadically, so its history is too sparse
+            //    to detect a slow leak reliably: skip that check for the spare only.
             else {
-                val hasSlowLeak = synchronized(history) {
+                val hasSlowLeak = name != TireNames.SPARE && synchronized(history) {
                     history.size >= 2 && run {
                         val oldData = history.first()
                         val timeDelta = now - oldData.time
@@ -463,8 +479,10 @@ class TpmsService : Service() {
                     tireAlarmKey = "$name:Batt"
                     tireAlarmMsg = getString(R.string.alarm_low_battery, tireLabel(name))
                 }
-                // 7. Offline / Signal Lost Alarm (only when USB is connected and this specific sensor dropped)
-                else {
+                // 7. Offline / Signal Lost Alarm (only when USB is connected and this specific sensor dropped).
+                // The spare sensor only transmits when its pressure changes or the wheel turns,
+                // so it is normal for it to stay silent for long periods: never alarm on it.
+                else if (name != TireNames.SPARE) {
                     val ageMs = now - tire.lastUpdatedMs
                     if (ageMs > OFFLINE_ALARM_MS) {
                         tireAlarmKey = "$name:Offline"

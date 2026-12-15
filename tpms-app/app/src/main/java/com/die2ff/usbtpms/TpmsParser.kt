@@ -12,14 +12,24 @@ data class TireData(
     val temperatureC: Int,
     val isLowBattery: Boolean,
     val status: Int = 0,
-    val lastUpdatedMs: Long = System.currentTimeMillis()
+    val lastUpdatedMs: Long = System.currentTimeMillis(),
+    /** True when the receiver flags this sensor as "no signal" (status bit 0x20). */
+    val noSignal: Boolean = false,
+    /**
+     * When this sensor last reported fresh data. The receiver keeps re-broadcasting its
+     * cached state, so [lastUpdatedMs] is always ~now; this timestamp only advances when
+     * the sensor actually sends something (no-signal bit clear, or values changed).
+     */
+    val lastReportMs: Long = System.currentTimeMillis()
 )
 
 data class TpmsState(
     val frontLeft: TireData? = null,
     val frontRight: TireData? = null,
     val rearLeft: TireData? = null,
-    val rearRight: TireData? = null
+    val rearRight: TireData? = null,
+    /** Optional fifth tyre (the spare). Only shown when the user enables it. */
+    val spare: TireData? = null
 )
 
 class TpmsParser {
@@ -82,6 +92,7 @@ class TpmsParser {
                     0x01 -> TpmsManager.calFr.value
                     0x10 -> TpmsManager.calRl.value
                     0x11 -> TpmsManager.calRr.value
+                    0x05 -> TpmsManager.calSpare.value
                     else -> 0f
                 }
                 val pressurePsi = maxOf(0.0, (pressureHex * 0.5) + calOffset)
@@ -89,6 +100,27 @@ class TpmsParser {
                 val temperatureC = tempHex - 50
                 // Low battery: check status bit 0x01
                 val isLowBattery = (status and 0x01) != 0
+                // No signal: the receiver flags it in status bit 0x20 (TY05/TY06 family).
+                val noSignal = (status and 0x20) != 0
+
+                val now = System.currentTimeMillis()
+                // The receiver repeats its cached state forever, so we only consider the
+                // sensor "fresh" when it is not flagged as no-signal and its values changed
+                // since the previous frame (or it is the very first frame we see).
+                val previous = when (position) {
+                    0x00 -> _tpmsState.value.frontLeft
+                    0x01 -> _tpmsState.value.frontRight
+                    0x10 -> _tpmsState.value.rearLeft
+                    0x11 -> _tpmsState.value.rearRight
+                    0x05 -> _tpmsState.value.spare
+                    else -> null
+                }
+                val hasFreshValues = previous == null ||
+                    previous.pressurePsi != pressurePsi ||
+                    previous.temperatureC != temperatureC ||
+                    previous.status != status
+                val lastReportMs = if (!noSignal && hasFreshValues) now
+                                   else previous?.lastReportMs ?: now
 
                 val tireData = TireData(
                     position = position,
@@ -96,7 +128,9 @@ class TpmsParser {
                     temperatureC = temperatureC,
                     isLowBattery = isLowBattery,
                     status = status,
-                    lastUpdatedMs = System.currentTimeMillis()
+                    lastUpdatedMs = now,
+                    noSignal = noSignal,
+                    lastReportMs = lastReportMs
                 )
 
                 // Handle pairing success (multi-step drop and rise check)
@@ -124,6 +158,7 @@ class TpmsParser {
                         0x01 -> current.copy(frontRight = tireData)
                         0x10 -> current.copy(rearLeft = tireData)
                         0x11 -> current.copy(rearRight = tireData)
+                        0x05 -> current.copy(spare = tireData)
                         else -> current
                     }
                 }
@@ -139,10 +174,23 @@ class TpmsParser {
                     Log.i("TpmsParser", "Hardware pairing success ACK received for position $position")
                 }
             } else if (length == 9) {
-                // Query ID response
-                val position = frame[3].toInt() and 0xFF
+                // Query ID response. Positions are numbered 1..5 here (spare = 5),
+                // NOT with the 0x00/0x01/0x10/0x11 tyre-state codes.
+                val queryPosition = frame[3].toInt() and 0xFF
+                val position = com.die2ff.usbtpms.i18n.TireNames.positionCodeFromQueryId(queryPosition)
                 val id = String.format("%02X%02X%02X%02X", frame[4], frame[5], frame[6], frame[7])
                 Log.i("TpmsParser", "Query ID response for position $position: $id")
+                if (com.die2ff.usbtpms.i18n.TireNames.forPosition(position) != null) {
+                    TpmsManager.recordSensorId(position, id)
+                }
+            } else if (length == 10 && (frame[3].toInt() and 0xFF) == 0x05) {
+                // Write-sensor-ID acknowledgement (55 AA 0A 05 <pos> <id0..3> <chk>).
+                // Position uses the same codes as tyre-state frames. Not all firmwares
+                // answer this, so the manager already stores the ID optimistically.
+                val position = frame[4].toInt() and 0xFF
+                val id = String.format("%02X%02X%02X%02X", frame[5], frame[6], frame[7], frame[8])
+                Log.i("TpmsParser", "Write-ID ACK for position $position: $id")
+                TpmsManager.onSensorIdWritten(position, id)
             }
 
             // Discard the processed frame

@@ -76,6 +76,17 @@ object TpmsManager {
     private val _calRr = MutableStateFlow(0f)
     val calRr = _calRr.asStateFlow()
 
+    private val _calSpare = MutableStateFlow(0f)
+    val calSpare = _calSpare.asStateFlow()
+
+    /** Whether the optional fifth (spare) tyre is displayed and monitored. */
+    private val _spareEnabled = MutableStateFlow(false)
+    val spareEnabled = _spareEnabled.asStateFlow()
+
+    /** Sensor hardware IDs per tyre position code, as read from / written to the receiver. */
+    private val _sensorIds = MutableStateFlow<Map<Int, String>>(emptyMap())
+    val sensorIds = _sensorIds.asStateFlow()
+
     private val _isConnected = MutableStateFlow(false)
     val isConnected = _isConnected.asStateFlow()
 
@@ -146,6 +157,17 @@ object TpmsManager {
             _calFr.value = p.getFloat("cal_fr", 0f)
             _calRl.value = p.getFloat("cal_rl", 0f)
             _calRr.value = p.getFloat("cal_rr", 0f)
+            _calSpare.value = p.getFloat("cal_spare", 0f)
+            _spareEnabled.value = p.getBoolean("spare_enabled", false)
+            val savedIds = p.getString("sensor_ids", null)
+            if (savedIds != null) {
+                val parsed = mutableMapOf<Int, String>()
+                savedIds.split(";").forEach { entry ->
+                    val parts = entry.split("=")
+                    if (parts.size == 2) parts[0].toIntOrNull()?.let { parsed[it] = parts[1] }
+                }
+                if (parsed.isNotEmpty()) _sensorIds.value = parsed
+            }
         }
     }
 
@@ -179,12 +201,40 @@ object TpmsManager {
         prefs?.edit()?.putString("alarm_sound_uri", uri)?.apply()
     }
 
+    fun setSpareEnabled(enabled: Boolean) {
+        _spareEnabled.value = enabled
+        prefs?.edit()?.putBoolean("spare_enabled", enabled)?.apply()
+    }
+
+    fun positionName(positionCode: Int): String = when (positionCode) {
+        0x00 -> "Front Left"
+        0x01 -> "Front Right"
+        0x10 -> "Rear Left"
+        0x11 -> "Rear Right"
+        0x05 -> "Spare"
+        else -> "Sensor $positionCode"
+    }
+
+    fun recordSensorId(positionCode: Int, hexId: String) {
+        _sensorIds.update { it + (positionCode to hexId) }
+        prefs?.edit()?.putString("sensor_ids", serializeSensorIds(_sensorIds.value))?.apply()
+    }
+
+    fun clearSensorIds() {
+        _sensorIds.value = emptyMap()
+        prefs?.edit()?.remove("sensor_ids")?.apply()
+    }
+
+    private fun serializeSensorIds(ids: Map<Int, String>): String =
+        ids.entries.joinToString(";") { "${it.key}=${it.value}" }
+
     fun getCalibrationPsi(positionCode: Int): Float {
         return when (positionCode) {
             0 -> _calFl.value
             1 -> _calFr.value
             16 -> _calRl.value
             17 -> _calRr.value
+            5 -> _calSpare.value
             else -> 0f
         }
     }
@@ -206,6 +256,10 @@ object TpmsManager {
             17 -> {
                 _calRr.value = value
                 prefs?.edit()?.putFloat("cal_rr", value)?.apply()
+            }
+            5 -> {
+                _calSpare.value = value
+                prefs?.edit()?.putFloat("cal_spare", value)?.apply()
             }
         }
     }
@@ -237,6 +291,7 @@ object TpmsManager {
         setCalibrationPsi(1, 0f)
         setCalibrationPsi(16, 0f)
         setCalibrationPsi(17, 0f)
+        setCalibrationPsi(5, 0f)
     }
 
     fun setConnected(connected: Boolean) {
@@ -384,6 +439,32 @@ object TpmsManager {
         _commandsToSend.tryEmit(frame)
     }
 
+    /**
+     * Writes a sensor hardware ID to the receiver for a given tyre position.
+     *
+     * Frame: [0x55, 0xAA, 0x0A, 0x05, position_code, id0, id1, id2, id3, checksum]
+     *
+     * This is the "write sensor ID" command of the TY05/TY06 family (the same family
+     * that answers the query-ID command with a 9-byte frame). It lets a replacement
+     * sensor with a brand-new ID be registered without the unscrew/screw dance.
+     * The ID must be 8 hexadecimal characters (4 bytes), e.g. "99D1127C".
+     *
+     * The ID is also stored locally so it is shown even if the dongle does not
+     * acknowledge the write (older firmwares).
+     */
+    fun writeSensorId(positionCode: Int, hexId: String): Boolean {
+        if (!isValidSensorId(hexId)) return false
+        val frame = buildWriteSensorIdFrame(positionCode, hexId)
+        _commandsToSend.tryEmit(frame)
+        recordSensorId(positionCode, normalizeSensorId(hexId))
+        return true
+    }
+
+    /** Called by the parser when the dongle acknowledges a write-ID command. */
+    fun onSensorIdWritten(positionCode: Int, hexId: String) {
+        recordSensorId(positionCode, hexId)
+    }
+
     fun resetDevice() {
         // Frame: [0x55, 0xAA, 0x06, 0x58, 0x55, checksum]
         val frame = ByteArray(6)
@@ -403,5 +484,37 @@ object TpmsManager {
             checksum = checksum xor (frame[i].toInt() and 0xFF)
         }
         return checksum.toByte()
+    }
+
+    // -----------------------------------------------------------------------
+    // Sensor-ID helpers (pure, unit-testable)
+    // -----------------------------------------------------------------------
+
+    /** Accepts "99D1127C" (any case, spaces/colons allowed). */
+    fun normalizeSensorId(hexId: String): String =
+        hexId.trim().replace(" ", "").replace(":", "").uppercase()
+
+    fun isValidSensorId(hexId: String): Boolean {
+        val clean = normalizeSensorId(hexId)
+        return clean.length == 8 && clean.all { it in "0123456789ABCDEF" }
+    }
+
+    /**
+     * Builds the "write sensor ID" frame used by the TY05/TY06 receiver family:
+     * [0x55, 0xAA, 0x0A, 0x05, position_code, id0, id1, id2, id3, checksum]
+     */
+    fun buildWriteSensorIdFrame(positionCode: Int, hexId: String): ByteArray {
+        val clean = normalizeSensorId(hexId)
+        val frame = ByteArray(10)
+        frame[0] = 0x55.toByte()
+        frame[1] = 0xAA.toByte()
+        frame[2] = 0x0A.toByte()
+        frame[3] = 0x05.toByte()
+        frame[4] = positionCode.toByte()
+        for (i in 0 until 4) {
+            frame[5 + i] = clean.substring(i * 2, i * 2 + 2).toInt(16).toByte()
+        }
+        frame[9] = calcChecksum(frame)
+        return frame
     }
 }
