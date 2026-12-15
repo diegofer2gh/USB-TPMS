@@ -159,6 +159,11 @@ different ID) without removing it from the valve.
 * Release signing reads `tpms-app/keystore.properties` (git-ignored): `storeFile`, `storePassword`, `keyAlias`, `keyPassword`. **Keep the keystore backed up.** If it is lost, users cannot update any more and must reinstall. This project uses its own permanent key (not the upstream one).
 * Publish: bump `versionCode` and `versionName` in `app/build.gradle.kts`, commit, write notes, then run
   `scripts/publish-release.sh release-notes/vX.YY.md`. The script builds, checks the APK is signed with the configured key, tags, creates the **GitHub** release in `diegofer2gh/USB-TPMS` (via `gh`) and uploads the APK plus `update.json` (`versionCode`, `versionName`, `apk`, `sha256`, `minSdk`), which the in-app updater reads.
+* Auth for push/PR/merge/publish: use the environment variable **`diegofer2gh`** (owner PAT of `diegofer2gh/USB-TPMS`). The generic `GH_TOKEN` / `GITHUB_TOKEN` / `ITX_GITHUB_PAT` in this workspace are a GitHub App token without contents-write, so they fail with HTTP 403 on push. Example:
+  ```bash
+  GH_TOKEN="$diegofer2gh" scripts/publish-release.sh release-notes/vX.YY.md
+  git push "https://x-access-token:${diegofer2gh}@github.com/diegofer2gh/USB-TPMS.git" main
+  ```
 
 ---
 
