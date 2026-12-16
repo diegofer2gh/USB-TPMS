@@ -19,8 +19,8 @@ android {
         applicationId = "com.die2ff.usbtpms"
         minSdk = 21
         targetSdk = 34
-        versionCode = 16
-        versionName = "1.16"
+        versionCode = 17
+        versionName = "1.17"
 
         // In-app updater: latest published release of this project's own GitHub repository.
         buildConfigField(

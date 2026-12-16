@@ -97,3 +97,13 @@ fun Context.tireLabel(name: String): String = getString(TireNames.labelRes(name)
 /** Localised tyre label inside Compose. */
 @Composable
 fun tireLabel(name: String): String = stringResource(TireNames.labelRes(name))
+
+/** Short technical label for logs (no context needed, never translated). */
+fun positionLabel(positionCode: Int): String = when (positionCode) {
+    0x00 -> "Front Left"
+    0x01 -> "Front Right"
+    0x10 -> "Rear Left"
+    0x11 -> "Rear Right"
+    0x05 -> "Spare"
+    else -> "Position 0x${positionCode.toString(16).uppercase()}"
+}

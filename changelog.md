@@ -1,3 +1,12 @@
+# Changelog - v1.17 Diagnostic log, sticky alarm overlay, sensor search (2026-12-16)
+
+* **Diagnostic log (`log/TpmsLog.kt`):** every frame received (position + decoded pressure/temperature/status), every alarm raise/clear with the readings of that moment, pairing and ID operations, sensor searches, USB connect/disconnect/permission events and parser warnings are written to a rotating file (`files/logs/tpms.log`, 2 MB) and to an in-memory ring buffer. Repeated cached frames are throttled to one line per minute so the log stays readable. New **Log** screen (dashboard button + Settings → Diagnostics) with "Alarms only" filter, auto-scroll, clear, **Share** (full report through the system share sheet via a `FileProvider`) and **GitHub issue** (pre-filled issue with the latest lines).
+* **Sticky alarm overlay (`ui/AlarmOverlayUI.kt`):** an alarm now shows a full-screen overlay that stays until the user taps it, naming the tyre/sensor, the alarm type, the exact message and the readings at the moment of the alarm (pressure bar/psi, temperature, status byte, age of the last fresh reading, sensor ID, thresholds). It is triggered for every newly raised alarm even if a higher-severity one is already active, and snoozed alarms do not pop it. This fixes alerts that sounded and vanished before they could be read.
+* **Sensor search:** **ID Study → Search new sensors** walks all five positions, putting the receiver in pairing mode for 20 s each, and logs/registers any sensor that wakes up, even when its ID is not known in advance. Progress and a summary are shown on screen; everything is also written to the log.
+* Version 1.17 (17). Unit tests cover the overlay model, the log position labels and the scan state.
+
+---
+
 # Changelog - v1.16 Fifth tyre, manual sensor IDs, quieter USB prompts (2026-12-15)
 
 * **Fifth (spare) tyre:** the dashboard, pairing screen and alarm engine now understand the protocol's spare-wheel position (`0x05`). It is opt-in: enable **Settings → Spare Tyre** to show and monitor a fifth card. A spare sensor that stays silent is never treated as "offline" and is excluded from slow-leak detection (it only wakes up sporadically), but low/high pressure, temperature, fast-leak and low-battery alarms still apply.

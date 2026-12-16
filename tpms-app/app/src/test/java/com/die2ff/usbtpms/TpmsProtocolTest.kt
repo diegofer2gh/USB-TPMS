@@ -123,6 +123,36 @@ class TpmsProtocolTest {
     }
 
     @Test
+    fun `alarm overlay model keeps tyre and details`() {
+        val info = AlarmOverlayInfo(
+            key = "Front Left:Low",
+            tireName = TireNames.FRONT_LEFT,
+            title = "Low pressure",
+            message = "Front Left Low: 1.80 Bar",
+            details = "Pressure: 1.80 bar\nTemperature: 21 C"
+        )
+        assertEquals(TireNames.FRONT_LEFT, info.tireName)
+        assertTrue(info.details.contains("1.80 bar"))
+        assertEquals("Front Left", info.key.substringBefore(":"))
+    }
+
+    @Test
+    fun `positionLabel is stable for logs`() {
+        assertEquals("Front Left", com.die2ff.usbtpms.i18n.positionLabel(0x00))
+        assertEquals("Rear Right", com.die2ff.usbtpms.i18n.positionLabel(0x11))
+        assertEquals("Spare", com.die2ff.usbtpms.i18n.positionLabel(0x05))
+        assertEquals("Position 0x7", com.die2ff.usbtpms.i18n.positionLabel(0x07))
+    }
+
+    @Test
+    fun `scan state starts idle`() {
+        val scan = SensorScanState()
+        assertFalse(scan.active)
+        assertTrue(scan.found.isEmpty())
+        assertNull(scan.currentPosition)
+    }
+
+    @Test
     fun `no-signal flag keeps lastReportMs frozen`() {
         val parser = TpmsParser()
         parser.processBytes(frame(0x55, 0xAA, 0x08, 0x00, 0x47, 0x47, 0x00))

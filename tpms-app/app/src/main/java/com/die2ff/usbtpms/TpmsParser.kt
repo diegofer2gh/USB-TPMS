@@ -4,7 +4,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
-import android.util.Log
+import com.die2ff.usbtpms.log.TpmsLog
 
 data class TireData(
     val position: Int,
@@ -51,6 +51,7 @@ class TpmsParser {
             val length = buffer[2].toInt() and 0xFF
             if (length < 5 || length > 20) {
                 // Invalid length byte, remove the first header to search again
+                TpmsLog.warnRateLimited("len$length", "Parser", "Invalid frame length $length — resyncing")
                 buffer.removeFirst()
                 continue
             }
@@ -73,7 +74,10 @@ class TpmsParser {
             val frameChecksum = frame[length - 1].toInt() and 0xFF
 
             if (checksum != frameChecksum) {
-                Log.w("TpmsParser", "Checksum mismatch! Calculated: ${checksum.toString(16)}, Frame: ${frameChecksum.toString(16)}")
+                TpmsLog.warnRateLimited(
+                    "chk${hex(frame)}", "Parser",
+                    "Checksum mismatch (calculated 0x${checksum.toString(16)}, frame 0x${frameChecksum.toString(16)}): ${hex(frame)}"
+                )
                 buffer.removeFirst() // Remove first byte and try parsing again
                 continue
             }
@@ -133,6 +137,20 @@ class TpmsParser {
                     lastReportMs = lastReportMs
                 )
 
+                val sensorName = com.die2ff.usbtpms.i18n.TireNames.forPosition(position)
+                if (sensorName != null) {
+                    TpmsLog.frame(
+                        "RX", position, hex(frame),
+                        changed = hasFreshValues && !noSignal
+                    )
+                    if (hasFreshValues && !noSignal) {
+                        TpmsLog.i("RX", "${com.die2ff.usbtpms.i18n.positionLabel(position)}: " +
+                            "${"%.1f".format(pressurePsi)} psi, ${temperatureC}°C, status=0x${status.toString(16).padStart(2, '0')}")
+                    }
+                } else {
+                    TpmsLog.warnRateLimited("pos$position", "RX", "Unknown position 0x${position.toString(16)}: ${hex(frame)}")
+                }
+
                 // Handle pairing success (multi-step drop and rise check)
                 val pState = TpmsManager.pairingState.value
                 if (pState is PairingState.Pairing && pState.positionCode == position) {
@@ -140,18 +158,17 @@ class TpmsParser {
                         // Phase 1: Wait for pressure drop (unscrewing sensor)
                         if ((status and 0x08) != 0 || pressurePsi < 5.0) {
                             TpmsManager.updatePairingStep(position, PairingStep.WAITING_FOR_RISE)
-                            Log.i("TpmsParser", "Pairing position $position: Detected pressure drop to ${pressurePsi} PSI. Waiting for rise.")
+                            TpmsLog.i("Pair", "Position $position: pressure drop detected (${"%.1f".format(pressurePsi)} psi) — waiting for rise")
                         }
                     } else if (pState.step == PairingStep.WAITING_FOR_RISE) {
                         // Phase 2: Wait for pressure rise (screwing sensor back on)
                         if (pressurePsi >= 15.0 && (status and 0x08) == 0) {
                             TpmsManager.pairingSuccess(position)
-                            Log.i("TpmsParser", "Pairing position $position: Detected pressure rise to ${pressurePsi} PSI. Pairing successful.")
+                            TpmsLog.i("Pair", "Position $position: pressure rise detected (${"%.1f".format(pressurePsi)} psi) — pairing successful")
                         }
                     }
                 }
 
-                val sensorName = com.die2ff.usbtpms.i18n.TireNames.forPosition(position)
                 _tpmsState.update { current ->
                     when (position) {
                         0x00 -> current.copy(frontLeft = tireData)
@@ -168,10 +185,13 @@ class TpmsParser {
                 // Command response or state notification from dongle
                 val command = frame[3].toInt() and 0xFF
                 val position = frame[4].toInt() and 0xFF
-                Log.i("TpmsParser", "Command response length 6: command=$command, position=$position")
+                TpmsLog.i("RX", "Command frame: command=0x${command.toString(16).padStart(2, '0')}, " +
+                    "position=0x${position.toString(16).padStart(2, '0')}: ${hex(frame)}")
                 if (command == 0x02) { // 0x02 is pairing success!
                     TpmsManager.pairingSuccess(position)
-                    Log.i("TpmsParser", "Hardware pairing success ACK received for position $position")
+                    TpmsLog.i("Pair", "Hardware pairing success ACK for position 0x${position.toString(16)}")
+                } else if (command == 0x18) {
+                    TpmsLog.i("Pair", "Pairing success response (0x18) for position 0x${position.toString(16)}")
                 }
             } else if (length == 9) {
                 // Query ID response. Positions are numbered 1..5 here (spare = 5),
@@ -179,7 +199,8 @@ class TpmsParser {
                 val queryPosition = frame[3].toInt() and 0xFF
                 val position = com.die2ff.usbtpms.i18n.TireNames.positionCodeFromQueryId(queryPosition)
                 val id = String.format("%02X%02X%02X%02X", frame[4], frame[5], frame[6], frame[7])
-                Log.i("TpmsParser", "Query ID response for position $position: $id")
+                TpmsLog.i("RX", "Query-ID response: queryPos=$queryPosition -> " +
+                    "${com.die2ff.usbtpms.i18n.positionLabel(position)}, id=$id: ${hex(frame)}")
                 if (com.die2ff.usbtpms.i18n.TireNames.forPosition(position) != null) {
                     TpmsManager.recordSensorId(position, id)
                 }
@@ -189,12 +210,17 @@ class TpmsParser {
                 // answer this, so the manager already stores the ID optimistically.
                 val position = frame[4].toInt() and 0xFF
                 val id = String.format("%02X%02X%02X%02X", frame[5], frame[6], frame[7], frame[8])
-                Log.i("TpmsParser", "Write-ID ACK for position $position: $id")
+                TpmsLog.i("RX", "Write-ID ACK: ${com.die2ff.usbtpms.i18n.positionLabel(position)} = $id: ${hex(frame)}")
                 TpmsManager.onSensorIdWritten(position, id)
+            } else {
+                TpmsLog.warnRateLimited("len${length}f${hex(frame)}", "RX", "Unhandled ${length}-byte frame: ${hex(frame)}")
             }
 
             // Discard the processed frame
             repeat(length) { buffer.removeFirst() }
         }
     }
+
+    /** Formats a frame as hex for the diagnostic log. */
+    fun hex(frame: ByteArray): String = frame.joinToString(" ") { "%02X".format(it) }
 }

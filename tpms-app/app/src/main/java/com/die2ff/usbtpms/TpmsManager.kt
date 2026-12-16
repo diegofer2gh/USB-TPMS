@@ -30,6 +30,37 @@ sealed class PairingState {
     data class Success(val positionCode: Int) : PairingState()
 }
 
+/**
+ * Details of an alarm that must be shown in a full-screen overlay until the user taps it.
+ * The alarm itself may clear within seconds (a sensor that blips once, a pressure spike),
+ * which is exactly why the overlay is sticky: the user gets to read what happened and on
+ * which tyre, even after the sound stopped.
+ */
+data class AlarmOverlayInfo(
+    val key: String,
+    val tireName: String,
+    val title: String,
+    val message: String,
+    val details: String,
+    val timeMs: Long = System.currentTimeMillis()
+)
+
+/** Progress of a "search for new sensors" scan across all positions. */
+data class SensorScanState(
+    val active: Boolean = false,
+    val currentPosition: Int? = null,
+    val remainingSec: Int = 0,
+    val message: String? = null,
+    val found: List<ScannedSensor> = emptyList()
+)
+
+data class ScannedSensor(
+    val positionCode: Int,
+    val id: String,
+    val timeMs: Long,
+    val isNew: Boolean
+)
+
 object TpmsManager {
     private val scope = CoroutineScope(Dispatchers.Main + SupervisorJob())
 
@@ -137,6 +168,88 @@ object TpmsManager {
 
     private var pairingJob: kotlinx.coroutines.Job? = null
 
+    // -----------------------------------------------------------------------
+    // Alarm overlay + sensor scan
+    // -----------------------------------------------------------------------
+    private val _alarmOverlay = MutableStateFlow<AlarmOverlayInfo?>(null)
+    val alarmOverlay = _alarmOverlay.asStateFlow()
+
+    private val _sensorScan = MutableStateFlow(SensorScanState())
+    val sensorScan = _sensorScan.asStateFlow()
+
+    private var sensorScanJob: kotlinx.coroutines.Job? = null
+
+    /** Shows the sticky alarm overlay. Only a user tap dismisses it. */
+    fun showAlarmOverlay(info: AlarmOverlayInfo) {
+        _alarmOverlay.value = info
+    }
+
+    fun dismissAlarmOverlay() {
+        _alarmOverlay.value = null
+    }
+
+    /**
+     * Sequential sensor search.
+     *
+     * The receiver has no "broadcast scan": a sensor is only learned while the receiver is
+     * in pairing mode for a given position. So we walk all five positions, put the receiver
+     * in pairing mode for [dwellSec] seconds each, query the IDs and log everything that
+     * comes in. Any sensor that wakes up during its window gets registered by the hardware,
+     * and the log shows which position/ID was detected even if we did not know it before.
+     */
+    fun startSensorScan(dwellSec: Int = 20) {
+        if (sensorScanJob?.isActive == true) return
+        val positions = listOf(0x00, 0x01, 0x10, 0x11, 0x05)
+        val found = mutableListOf<ScannedSensor>()
+        val knownAtStart = _sensorIds.value
+        _sensorScan.value = SensorScanState(active = true, currentPosition = positions.first(), remainingSec = dwellSec)
+        com.die2ff.usbtpms.log.TpmsLog.i("Scan", "Sensor search started (${dwellSec}s per position)")
+        sensorScanJob = scope.launch {
+            try {
+                for ((index, pos) in positions.withIndex()) {
+                    val label = positionName(pos)
+                    com.die2ff.usbtpms.log.TpmsLog.i("Scan", "Searching ${label} (0x${pos.toString(16)}) — position ${index + 1}/${positions.size}")
+                    startPairing(pos)
+                    for (sec in dwellSec downTo 1) {
+                        _sensorScan.update { it.copy(active = true, currentPosition = pos, remainingSec = sec) }
+                        delay(1000)
+                        // Pick up an ID as soon as the receiver reports one.
+                        val id = _sensorIds.value[pos]
+                        if (id != null && found.none { it.positionCode == pos }) {
+                            val isNew = knownAtStart[pos] != id
+                            found.add(ScannedSensor(pos, id, System.currentTimeMillis(), isNew))
+                            _sensorScan.update { it.copy(found = found.toList()) }
+                            com.die2ff.usbtpms.log.TpmsLog.i("Scan", "Detected sensor at ${label}: $id${if (isNew) " (new/unregistered)" else " (already registered)"}")
+                        }
+                    }
+                    querySensorIds()
+                    delay(700)
+                }
+                stopPairing()
+                val summary = if (found.isEmpty()) "no sensors detected"
+                              else found.joinToString(", ") { "${positionName(it.positionCode)}=${it.id}" }
+                com.die2ff.usbtpms.log.TpmsLog.i("Scan", "Sensor search finished: $summary")
+                _sensorScan.update {
+                    it.copy(active = false, currentPosition = null, remainingSec = 0,
+                        message = summary, found = found.toList())
+                }
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                com.die2ff.usbtpms.log.TpmsLog.e("Scan", "Sensor search failed: ${e.message}")
+                _sensorScan.update { it.copy(active = false, currentPosition = null, remainingSec = 0, message = e.message) }
+            }
+        }
+    }
+
+    fun stopSensorScan() {
+        sensorScanJob?.cancel()
+        sensorScanJob = null
+        stopPairing()
+        com.die2ff.usbtpms.log.TpmsLog.i("Scan", "Sensor search stopped by user")
+        _sensorScan.update { it.copy(active = false, currentPosition = null, remainingSec = 0) }
+    }
+
     fun init(context: Context) {
         if (prefs == null) {
             appContext = context.applicationContext
@@ -216,6 +329,11 @@ object TpmsManager {
     }
 
     fun recordSensorId(positionCode: Int, hexId: String) {
+        val previous = _sensorIds.value[positionCode]
+        if (previous != hexId) {
+            com.die2ff.usbtpms.log.TpmsLog.i("Id", "Sensor ID ${positionName(positionCode)}: " +
+                "${previous ?: "(none)"} -> $hexId")
+        }
         _sensorIds.update { it + (positionCode to hexId) }
         prefs?.edit()?.putString("sensor_ids", serializeSensorIds(_sensorIds.value))?.apply()
     }
@@ -397,6 +515,7 @@ object TpmsManager {
         frame[3] = 0x01.toByte()
         frame[4] = positionCode.toByte()
         frame[5] = calcChecksum(frame)
+        com.die2ff.usbtpms.log.TpmsLog.i("Cmd", "Pairing start for ${positionName(positionCode)} (0x${positionCode.toString(16)}): ${hex(frame)}")
         _commandsToSend.tryEmit(frame)
 
         pairingJob?.cancel()
@@ -424,6 +543,7 @@ object TpmsManager {
         frame[3] = 0x06.toByte()
         frame[4] = 0x00.toByte()
         frame[5] = calcChecksum(frame)
+        com.die2ff.usbtpms.log.TpmsLog.i("Cmd", "Stop pairing: ${hex(frame)}")
         _commandsToSend.tryEmit(frame)
     }
 
@@ -436,6 +556,7 @@ object TpmsManager {
         frame[3] = 0x07.toByte()
         frame[4] = 0x00.toByte()
         frame[5] = calcChecksum(frame)
+        com.die2ff.usbtpms.log.TpmsLog.d("Cmd", "Query sensor IDs: ${hex(frame)}")
         _commandsToSend.tryEmit(frame)
     }
 
@@ -453,8 +574,12 @@ object TpmsManager {
      * acknowledge the write (older firmwares).
      */
     fun writeSensorId(positionCode: Int, hexId: String): Boolean {
-        if (!isValidSensorId(hexId)) return false
+        if (!isValidSensorId(hexId)) {
+            com.die2ff.usbtpms.log.TpmsLog.w("Cmd", "Rejected invalid sensor ID '$hexId' for ${positionName(positionCode)}")
+            return false
+        }
         val frame = buildWriteSensorIdFrame(positionCode, hexId)
+        com.die2ff.usbtpms.log.TpmsLog.i("Cmd", "Write sensor ID ${normalizeSensorId(hexId)} for ${positionName(positionCode)}: ${hex(frame)}")
         _commandsToSend.tryEmit(frame)
         recordSensorId(positionCode, normalizeSensorId(hexId))
         return true
@@ -474,8 +599,12 @@ object TpmsManager {
         frame[3] = 0x58.toByte()
         frame[4] = 0x55.toByte()
         frame[5] = calcChecksum(frame)
+        com.die2ff.usbtpms.log.TpmsLog.i("Cmd", "Reset device: ${hex(frame)}")
         _commandsToSend.tryEmit(frame)
     }
+
+    /** Formats a frame as hex for the diagnostic log. */
+    fun hex(frame: ByteArray): String = frame.joinToString(" ") { "%02X".format(it) }
 
     private fun calcChecksum(frame: ByteArray): Byte {
         val length = frame[2].toInt() and 0xFF

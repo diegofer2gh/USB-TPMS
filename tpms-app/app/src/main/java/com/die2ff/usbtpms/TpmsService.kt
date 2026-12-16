@@ -26,6 +26,7 @@ import com.hoho.android.usbserial.driver.UsbSerialPort
 import com.hoho.android.usbserial.driver.UsbSerialProber
 import com.die2ff.usbtpms.i18n.TireNames
 import com.die2ff.usbtpms.i18n.tireLabel
+import com.die2ff.usbtpms.log.TpmsLog
 import kotlinx.coroutines.*
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.combine
@@ -93,11 +94,11 @@ class TpmsService : Service() {
                 @Suppress("DEPRECATION") intent.getParcelableExtra(UsbManager.EXTRA_DEVICE)
             }
             if (granted) {
-                Log.i("TpmsService", "USB permission GRANTED for ${device?.deviceName}")
+                TpmsLog.i("Usb", "Permission granted for ${device?.deviceName}")
                 UsbPermissionStore.recordDecision(this@TpmsService, device, granted = true)
                 connectUsb()
             } else {
-                Log.w("TpmsService", "USB permission DENIED for ${device?.deviceName}")
+                TpmsLog.w("Usb", "Permission denied for ${device?.deviceName} — will not ask again")
                 // Remember the denial so the service does not keep re-opening the dialog
                 // on every retry, every boot and every app launch.
                 UsbPermissionStore.recordDecision(this@TpmsService, device, granted = false)
@@ -113,13 +114,13 @@ class TpmsService : Service() {
             when (intent.action) {
                 UsbManager.ACTION_USB_DEVICE_ATTACHED,
                 "com.die2ff.usbtpms.ACTION_CONNECT_USB" -> {
-                    Log.d("TpmsService", "USB attach event — connecting...")
+                    TpmsLog.i("Usb", "Device attached — connecting")
                     // A fresh plug-in is an explicit user action: allow one new prompt.
                     permissionRequestedThisSession = false
                     connectUsb()
                 }
                 UsbManager.ACTION_USB_DEVICE_DETACHED -> {
-                    Log.d("TpmsService", "USB detach event")
+                    TpmsLog.w("Usb", "Device detached")
                     disconnectUsb()
                 }
             }
@@ -131,6 +132,8 @@ class TpmsService : Service() {
     // -----------------------------------------------------------------------
     override fun onCreate() {
         super.onCreate()
+        TpmsLog.init(this)
+        TpmsLog.i("Service", "Monitoring service started")
         TpmsManager.init(this)
         createNotificationChannel()
         startForeground(1, createNotification())
@@ -182,7 +185,7 @@ class TpmsService : Service() {
             if (key != null) {
                 val tireName = key.substringBefore(":")
                 TpmsManager.snoozeTireAlarms(tireName, 10 * 60_000L)
-                Log.i("TpmsService", "Alarm $key snoozed from notification action for 10 minutes")
+                TpmsLog.i("Alarm", "Snoozed 10 min from notification: $key")
             }
         }
         connectUsb()
@@ -233,7 +236,7 @@ class TpmsService : Service() {
         val manager = getSystemService(Context.USB_SERVICE) as UsbManager
         val drivers = UsbSerialProber.getDefaultProber().findAllDrivers(manager)
         if (drivers.isEmpty()) {
-            Log.d("TpmsService", "No USB serial drivers found")
+            TpmsLog.d("Usb", "No USB serial driver found")
             return
         }
 
@@ -249,7 +252,7 @@ class TpmsService : Service() {
             if (!requestPermission) return
             // Respect a previous "deny": never show the USB dialog again.
             if (UsbPermissionStore.wasDenied(this, device)) {
-                Log.d("TpmsService", "USB permission was denied by the user — not asking again")
+                TpmsLog.d("Usb", "Permission was denied previously — not asking again")
                 return
             }
             // Ask at most once per service session. Android re-revokes the grant on reboot,
@@ -257,7 +260,7 @@ class TpmsService : Service() {
             // 5-second retry while the user has not answered yet.
             if (permissionRequestedThisSession) return
             permissionRequestedThisSession = true
-            Log.d("TpmsService", "No USB permission — requesting from service...")
+            TpmsLog.i("Usb", "Requesting USB permission (${device.deviceName})")
             val flags = UsbPermissionStore.pendingIntentFlags()
             val intent = Intent(ACTION_USB_PERMISSION).setPackage(packageName)
             val pi = PendingIntent.getBroadcast(this, 2, intent, flags)
@@ -273,10 +276,10 @@ class TpmsService : Service() {
             usbPort = port
             isConnected = true
             TpmsManager.setConnected(true)
-            Log.i("TpmsService", "USB connected ✓")
+            TpmsLog.i("Usb", "Connected at 19200 8N1 (${device.deviceName})")
             startCommunicationLoops()
         } catch (e: Exception) {
-            Log.e("TpmsService", "USB connection failed: ${e.message}", e)
+            TpmsLog.e("Usb", "Connection failed: ${e.message}")
             disconnectUsb()
         }
     }
@@ -289,7 +292,7 @@ class TpmsService : Service() {
         usbPort = null
         isConnected = false
         TpmsManager.setConnected(false)
-        Log.d("TpmsService", "USB disconnected")
+        TpmsLog.w("Usb", "Disconnected")
     }
 
     private fun startCommunicationLoops() {
@@ -304,7 +307,7 @@ class TpmsService : Service() {
                     val n = port.read(buffer, 1000)
                     if (n > 0) TpmsManager.parser.processBytes(buffer.copyOf(n))
                 } catch (e: Exception) {
-                    Log.e("TpmsService", "Read error: ${e.message}")
+                    TpmsLog.e("Usb", "Read error: ${e.message}")
                     mainHandler.post { disconnectUsb() }
                     break
                 }
@@ -315,8 +318,12 @@ class TpmsService : Service() {
         writeJob = serviceScope.launch(Dispatchers.IO) {
             TpmsManager.commandsToSend.collect { bytes ->
                 if (isConnected) {
-                    try { usbPort?.write(bytes, 1000) }
-                    catch (e: Exception) { Log.e("TpmsService", "Write error: ${e.message}") }
+                    try {
+                        usbPort?.write(bytes, 1000)
+                        TpmsLog.d("Usb", "TX ${TpmsManager.hex(bytes)}")
+                    } catch (e: Exception) {
+                        TpmsLog.e("Usb", "Write error: ${e.message}")
+                    }
                 }
             }
         }
@@ -363,6 +370,46 @@ class TpmsService : Service() {
 
     private val evaluateLock = Any()
 
+    /** Last alarm key reported per tyre, so transitions are logged once and not every frame. */
+    private val lastAlarmPerTire = java.util.concurrent.ConcurrentHashMap<String, String>()
+
+    private fun alarmKindLabel(key: String): String = when {
+        key.endsWith(":FastLeak") -> getString(R.string.alarm_kind_fast_leak)
+        key.endsWith(":Low")      -> getString(R.string.alarm_kind_low)
+        key.endsWith(":High")     -> getString(R.string.alarm_kind_high)
+        key.endsWith(":Temp")     -> getString(R.string.alarm_kind_temp)
+        key.endsWith(":SlowLeak") -> getString(R.string.alarm_kind_slow_leak)
+        key.endsWith(":Batt")     -> getString(R.string.alarm_kind_batt)
+        key.endsWith(":Offline")  -> getString(R.string.alarm_kind_offline)
+        else                      -> key
+    }
+
+    /** Human-readable, localised snapshot of the tyre that raised the alarm (log + overlay). */
+    private fun tireDetails(name: String, tire: TireData?): String {
+        val sb = StringBuilder()
+        if (tire != null) {
+            sb.appendLine(getString(R.string.detail_pressure,
+                "${"%.2f".format(tire.pressurePsi / 14.5038)} bar (${"%.1f".format(tire.pressurePsi)} psi)"))
+            sb.appendLine(getString(R.string.detail_temperature, "${tire.temperatureC} °C"))
+            sb.appendLine(getString(R.string.detail_status,
+                "0x${tire.status.toString(16).uppercase().padStart(2, '0')}",
+                if (tire.noSignal) getString(R.string.detail_status_no_signal) else "",
+                if (tire.isLowBattery) getString(R.string.detail_status_low_battery) else ""))
+            val lastReading = (System.currentTimeMillis() - tire.lastReportMs) / 1000
+            sb.appendLine(getString(R.string.detail_last_reading, lastReading))
+        } else {
+            sb.appendLine(getString(R.string.detail_no_data))
+        }
+        val positionCode = TireNames.positionCode(name)
+        val id = TpmsManager.sensorIds.value[positionCode]
+        sb.appendLine(getString(R.string.detail_sensor_id, id ?: getString(R.string.value_unknown)))
+        sb.append(getString(R.string.detail_thresholds,
+            "${"%.2f".format(TpmsManager.lowPressurePsi.value / 14.5038)} bar",
+            "${"%.2f".format(TpmsManager.highPressurePsi.value / 14.5038)} bar",
+            TpmsManager.highTempC.value))
+        return sb.toString()
+    }
+
     // Called concurrently from the state collector, the offline timer and snooze events.
     private fun evaluateAlarms(state: TpmsState) = synchronized(evaluateLock) {
         evaluateAlarmsLocked(state)
@@ -400,6 +447,12 @@ class TpmsService : Service() {
         var globalActiveAlarmMsg: String? = null
         var globalActiveAlarmKey: String? = null
         var highestSeverity = -1
+        // Alarms that went from "none" to "raised" in this very evaluation. They always get
+        // an overlay, even if a higher-severity alarm was already active.
+        var newlyRaisedMsg: String? = null
+        var newlyRaisedKey: String? = null
+        var newlyRaisedTire: String? = null
+        var newlyRaisedSeverity = -1
 
         val pState = TpmsManager.pairingState.value
         val pairingPositionCode = if (pState is PairingState.Pairing) pState.positionCode else null
@@ -493,6 +546,31 @@ class TpmsService : Service() {
 
             TpmsManager.updateActiveAlarm(name, tireAlarmKey)
 
+            // Log each alarm transition exactly once (this runs on every frame).
+            val previousKey = lastAlarmPerTire[name]
+            if (tireAlarmKey != previousKey) {
+                if (tireAlarmKey != null) {
+                    lastAlarmPerTire[name] = tireAlarmKey
+                    TpmsLog.w("Alarm", "RAISED ${tireLabel(name)} [${alarmKindLabel(tireAlarmKey)}] $tireAlarmMsg | " +
+                        "psi=${"%.1f".format(tire.pressurePsi)} temp=${tire.temperatureC}C " +
+                        "status=0x${tire.status.toString(16).uppercase().padStart(2, '0')}")
+                    // A snoozed alarm must not pop the overlay (the user silenced it).
+                    val snoozeUntil = TpmsManager.snoozedAlarms[tireAlarmKey] ?: 0L
+                    val severity = alarmSeverity(tireAlarmKey)
+                    if (now >= snoozeUntil && severity > newlyRaisedSeverity) {
+                        newlyRaisedSeverity = severity
+                        newlyRaisedKey = tireAlarmKey
+                        newlyRaisedMsg = tireAlarmMsg
+                        newlyRaisedTire = name
+                    }
+                } else {
+                    lastAlarmPerTire.remove(name)
+                    if (previousKey != null) {
+                        TpmsLog.i("Alarm", "CLEARED ${tireLabel(name)} [${alarmKindLabel(previousKey)}]")
+                    }
+                }
+            }
+
             if (tireAlarmKey != null) {
                 val snoozeTime = TpmsManager.snoozedAlarms[tireAlarmKey] ?: 0L
                 if (now >= snoozeTime) {
@@ -506,6 +584,30 @@ class TpmsService : Service() {
             }
         }
 
+        // Snapshot the tyre that produced the alarm, so the overlay keeps its details even
+        // if the condition clears a second later (that is exactly what the user complained
+        // about: the alert sounded and vanished before it could be read).
+        val overlayKey = newlyRaisedKey ?: globalActiveAlarmKey
+        val overlayMsg = newlyRaisedMsg ?: globalActiveAlarmMsg
+        val alarmTireName = (newlyRaisedTire ?: overlayKey?.substringBefore(":"))
+        val alarmTire = when (alarmTireName) {
+            TireNames.FRONT_LEFT -> state.frontLeft
+            TireNames.FRONT_RIGHT -> state.frontRight
+            TireNames.REAR_LEFT -> state.rearLeft
+            TireNames.REAR_RIGHT -> state.rearRight
+            TireNames.SPARE -> state.spare
+            else -> null
+        }
+        val overlayInfo = if (overlayKey != null && overlayMsg != null && alarmTireName != null) {
+            AlarmOverlayInfo(
+                key = overlayKey,
+                tireName = alarmTireName,
+                title = alarmKindLabel(overlayKey),
+                message = overlayMsg,
+                details = tireDetails(alarmTireName, alarmTire)
+            )
+        } else null
+
         // Post to main thread
         mainHandler.post {
             if (globalActiveAlarmMsg != null && globalActiveAlarmKey != null) {
@@ -514,6 +616,11 @@ class TpmsService : Service() {
                     startAlarmSound()
                     lastActiveAlarmKey = globalActiveAlarmKey
                     updateNotification(globalActiveAlarmMsg, globalActiveAlarmKey)
+                }
+                // Sticky overlay for every alarm that has just been raised (and for the
+                // highest one while it stays active). Only a user tap dismisses it.
+                if (newlyRaisedKey != null || !isAlarmActive) {
+                    overlayInfo?.let { TpmsManager.showAlarmOverlay(it) }
                 }
             } else {
                 if (isAlarmActive) {

@@ -8,6 +8,7 @@
     <string name="usb_waiting">○ Esperando USB</string>
     <string name="action_id_study">Estudio ID 🔔</string>
     <string name="action_settings">Ajustes ⚙️</string>
+    <string name="action_log">Registro 📜</string>
 
     <!-- Tyre names -->
     <string name="tire_front_left">Delantera izq.</string>
@@ -116,6 +117,53 @@
     <string name="sensor_id_label">ID del sensor</string>
     <string name="sensor_id_invalid">El ID debe tener exactamente 8 caracteres hexadecimales (0-9, A-F).</string>
     <string name="sensor_id_write">Escribir</string>
+
+    <!-- Diagnostic log -->
+    <string name="section_diagnostics">📜  Diagnóstico</string>
+    <string name="diagnostics_desc">Registro completo de tramas recibidas, alarmas, emparejamiento y búsquedas de sensores. Puedes exportarlo con Compartir o abrir un issue en GitHub con él.</string>
+    <string name="open_log">Abrir registro de diagnóstico 📜</string>
+    <string name="log_title">📜 Registro de diagnóstico</string>
+    <string name="log_lines">%1$d líneas</string>
+    <string name="log_share">Compartir 📤</string>
+    <string name="log_issue">Issue en GitHub 🐞</string>
+    <string name="log_only_alarms">Solo alarmas</string>
+    <string name="log_autoscroll">Auto-scroll</string>
+    <string name="log_clear">Borrar</string>
+    <string name="log_share_chooser">Compartir registro de diagnóstico</string>
+    <string name="log_issue_title">USB-TPMS v%1$s — informe de diagnóstico</string>
+    <string name="log_issue_body">**Qué ha pasado**\n\n\n**Pasos para reproducirlo**\n\n\n**Registro de diagnóstico (últimas líneas)**\n\n```\n%1$s\n```\n\n_Adjunta el registro completo exportado desde la app (Compartir) si es posible._</string>
+
+    <!-- Alarm kinds + overlay details -->
+    <string name="alarm_kind_fast_leak">Fuga rápida / alarma del sensor</string>
+    <string name="alarm_kind_low">Presión baja</string>
+    <string name="alarm_kind_high">Presión alta</string>
+    <string name="alarm_kind_temp">Temperatura alta</string>
+    <string name="alarm_kind_slow_leak">Fuga lenta</string>
+    <string name="alarm_kind_batt">Batería baja</string>
+    <string name="alarm_kind_offline">Sensor sin conexión</string>
+    <string name="detail_pressure">Presión: %1$s</string>
+    <string name="detail_temperature">Temperatura: %1$s</string>
+    <string name="detail_status">Byte de estado: %1$s%2$s%3$s</string>
+    <string name="detail_status_no_signal"> (sin señal)</string>
+    <string name="detail_status_low_battery"> (batería baja)</string>
+    <string name="detail_last_reading">Última lectura real: hace %1$ds</string>
+    <string name="detail_sensor_id">ID del sensor: %1$s</string>
+    <string name="detail_thresholds">Umbrales: baja %1$s, alta %2$s, temp %3$d °C</string>
+    <string name="detail_no_data">Aún no se han recibido datos de este sensor.</string>
+    <string name="value_unknown">desconocido</string>
+
+    <!-- Alarm overlay -->
+    <string name="alarm_overlay_title">ALARMA DE NEUMÁTICO</string>
+    <string name="alarm_overlay_details">Datos en el momento de la alarma</string>
+    <string name="alarm_overlay_time">Hora de la alarma: %1$s</string>
+    <string name="alarm_overlay_hint">Este aviso permanece en pantalla hasta que pulses el botón, para que puedas leer qué neumático ha fallado y por qué.</string>
+    <string name="alarm_overlay_dismiss">Entendido — cerrar aviso</string>
+
+    <!-- Sensor search -->
+    <string name="scan_start">🔍 Buscar sensores nuevos</string>
+    <string name="scan_stop">■ Detener búsqueda</string>
+    <string name="scan_progress">Buscando %1$s… %2$ds</string>
+    <string name="scan_finished">Búsqueda terminada — %1$d sensor(es) detectado(s). Mira el registro para más detalles.</string>
 
     <!-- In-app updates -->
     <string name="update_available">🔄  Actualización disponible</string>

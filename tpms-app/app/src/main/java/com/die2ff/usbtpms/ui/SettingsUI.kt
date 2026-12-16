@@ -52,7 +52,7 @@ private val AccentGreen = Color(0xFF00E676)
 private val CompactSettingsHeight = 620.dp
 
 @Composable
-fun SettingsUI(onBack: () -> Unit) {
+fun SettingsUI(onBack: () -> Unit, onLogClick: () -> Unit = {}) {
     val context      = LocalContext.current
     val useBar       by TpmsManager.useBar.collectAsState()
     val highPressure by TpmsManager.highPressurePsi.collectAsState()
@@ -84,6 +84,7 @@ fun SettingsUI(onBack: () -> Unit) {
     var thresholdsExpanded by remember { mutableStateOf(true) }
     var updatesExpanded by remember { mutableStateOf(true) }
     var spareExpanded by remember { mutableStateOf(true) }
+    var diagnosticsExpanded by remember { mutableStateOf(true) }
 
     val displaySection: @Composable ColumnScope.() -> Unit = {
         SettingsSectionHeader(stringResource(R.string.section_display), displayExpanded) { displayExpanded = !displayExpanded }
@@ -183,6 +184,24 @@ fun SettingsUI(onBack: () -> Unit) {
         }
     }
 
+    val diagnosticsSection: @Composable ColumnScope.() -> Unit = {
+        SettingsSectionHeader(stringResource(R.string.section_diagnostics), diagnosticsExpanded) { diagnosticsExpanded = !diagnosticsExpanded }
+        if (diagnosticsExpanded) {
+            Column(
+                modifier = Modifier.fillMaxWidth().background(Surface1, RoundedCornerShape(12.dp)).padding(12.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                Text(stringResource(R.string.diagnostics_desc), color = Color(0xFF9999AA), fontSize = 14.sp)
+                Button(
+                    onClick = onLogClick,
+                    colors = ButtonDefaults.buttonColors(containerColor = Surface3),
+                    shape = RoundedCornerShape(10.dp),
+                    modifier = Modifier.fillMaxWidth().height(52.dp)
+                ) { Text(stringResource(R.string.open_log), color = Color.White, fontSize = 16.sp, fontWeight = FontWeight.SemiBold) }
+            }
+        }
+    }
+
     val thresholdsSection: @Composable ColumnScope.() -> Unit = {
         SettingsSectionHeader(stringResource(R.string.section_thresholds), thresholdsExpanded) { thresholdsExpanded = !thresholdsExpanded }
         if (thresholdsExpanded) {
@@ -248,6 +267,7 @@ fun SettingsUI(onBack: () -> Unit) {
                 soundSection()
                 calibrationSection()
                 spareSection()
+                diagnosticsSection()
                 thresholdsSection()
                 updatesSection()
                 Spacer(modifier = Modifier.height(4.dp))
@@ -270,6 +290,7 @@ fun SettingsUI(onBack: () -> Unit) {
                     soundSection()
                     calibrationSection()
                     spareSection()
+                    diagnosticsSection()
                     updatesSection()
                 }
                 Column(

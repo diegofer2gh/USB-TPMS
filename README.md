@@ -7,7 +7,7 @@ Designed specifically to replace the unstable, crash-prone "StoreBao" applicatio
 [![Latest Release](https://img.shields.io/github/v/release/diegofer2gh/USB-TPMS?label=release)](https://github.com/diegofer2gh/USB-TPMS/releases/latest)
 [![Download APK](https://img.shields.io/badge/Download-APK-success.svg)](https://github.com/diegofer2gh/USB-TPMS/releases/latest)
 
-📥 **APK Download:** get `USB-TPMS-vX.YY.apk` from the [latest release](https://github.com/diegofer2gh/USB-TPMS/releases/latest). From v1.15 on, the app updates itself from these GitHub releases (see [App Updates](#6-app-updates)).
+📥 **APK Download:** get `USB-TPMS-vX.YY.apk` from the [latest release](https://github.com/diegofer2gh/USB-TPMS/releases/latest). From v1.15 on, the app updates itself from these GitHub releases (see [App Updates](#7-app-updates)).
 
 > **Upgrading from an older build (v1.11–v1.14):** v1.15 uses this fork's own application ID **`com.die2ff.usbtpms`** and its own permanent release key, so Android sees it as a new app. Uninstall any previous **TPMS** / **USB-TPMS** build once, then install `USB-TPMS-v1.15.apk`. Sensor pairing is stored in the USB receiver and is kept. Every later version keeps this ID and installs on top.
 
@@ -29,6 +29,9 @@ Designed specifically to replace the unstable, crash-prone "StoreBao" applicatio
 * **Sensor Calibration:** Fine-tune individual tire pressure offsets (±0.50 BAR / ±7.0 PSI) directly from the settings to calibrate against workshop pressure gauges.
 * **Optional Fifth Tyre (Spare):** enable the spare-wheel sensor in settings to show and monitor a fifth card (position `0x05`).
 * **Sensor ID Pairing Wizard:** step-by-step on-screen pairing guide ("ID Study") to easily pair replacement sensors. Each position's sensor ID is shown and can be edited to **write a new sensor's ID manually**, so a failed sensor can be replaced without the unscrew/screw dance.
+* **Sensor search:** **ID Study → Search new sensors** walks all five positions in pairing mode and detects/registers sensors that are present but not yet known, without needing their ID in advance.
+* **Sticky alarm overlay:** every alarm opens a full-screen overlay that **stays until you tap it**, showing the tyre/sensor, the alarm type, the exact message and the readings at the moment of the alarm (pressure, temperature, status byte, age of the last reading, sensor ID, thresholds) — no more alerts that vanish before they can be read.
+* **Diagnostic log:** every received frame, alarm (raise and clear), pairing/ID operation, sensor search and USB event is recorded in a rotating log file. Open it from the dashboard (**Log 📜**) or Settings → Diagnostics, filter to alarms, **share** it through the system share sheet or open a **pre-filled GitHub issue** with the latest lines.
 * **In-App Updates:** Checks this repository's GitHub releases over the head unit's own internet connection and installs them after confirmation.
 * **Multi-language:** Ships in English and **Spanish (Spain)** using standard Android resources (`values/`, `values-es-rES/`); the UI follows the system language.
 * **Head-unit friendly layout:** On short landscape screens the dashboard, settings and pairing screens scroll instead of clipping at the bottom.
@@ -143,7 +146,13 @@ different ID) without removing it from the valve.
 * The spare sensor only transmits when its pressure changes or the wheel turns, so it is
   never reported as "offline". Pressure, temperature, fast-leak and battery alarms still apply.
 
-### 6. App Updates
+### 6. Diagnostic log & alarm overlay
+* The log (`files/logs/tpms.log`) records frames, alarms, pairing, sensor searches and USB events. Repeated cached frames are written once a minute to keep it readable.
+* **Share** exports a full report (app/Android/device info, thresholds, current tyre state and the log) as a text file.
+* **GitHub issue** opens a pre-filled issue in this repository with the latest log lines; attach the exported file if needed.
+* The alarm overlay is sticky by design: only a tap on "Understood" closes it.
+
+### 7. App Updates
 * When the head unit is online (Wi-Fi or phone hotspot), the app checks for a new release at most every 6 hours.
 * If one is found, a dialog shows the release notes with **Update now**, **Later** and **Skip version**. The dialog never covers an active tyre alarm.
 * The first time, Android asks you to allow **"Install unknown apps"** for TPMS. Enable it, press Back, and the update continues.

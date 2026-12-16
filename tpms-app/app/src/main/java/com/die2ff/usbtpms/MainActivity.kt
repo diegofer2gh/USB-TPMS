@@ -14,6 +14,9 @@ import android.widget.Toast
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.compose.runtime.*
+import com.die2ff.usbtpms.log.TpmsLog
+import com.die2ff.usbtpms.ui.AlarmOverlayHost
+import com.die2ff.usbtpms.ui.LogUI
 import com.die2ff.usbtpms.ui.PairingUI
 import com.die2ff.usbtpms.ui.SettingsUI
 import com.die2ff.usbtpms.ui.TpmsDashboard
@@ -58,6 +61,8 @@ class MainActivity : ComponentActivity() {
         currentIntent.value = intent
         TpmsManager.init(this)
         UpdateManager.init(this)
+        TpmsLog.init(this)
+        TpmsLog.i("App", "MainActivity created (v${com.die2ff.usbtpms.BuildConfig.VERSION_NAME})")
 
         // Register USB permission receiver. The PendingIntent broadcast is sent by the
         // system with an explicit package, so the receiver only needs to be non-exported.
@@ -100,9 +105,14 @@ class MainActivity : ComponentActivity() {
                 "dashboard" -> TpmsDashboard(
                     state = tpmsState,
                     onPairingClick = { currentScreen = "pairing" },
-                    onSettingsClick = { currentScreen = "settings" }
+                    onSettingsClick = { currentScreen = "settings" },
+                    onLogClick = { currentScreen = "log" }
                 )
-                "settings" -> SettingsUI(onBack = { currentScreen = "dashboard" })
+                "settings" -> SettingsUI(
+                    onBack = { currentScreen = "dashboard" },
+                    onLogClick = { currentScreen = "log" }
+                )
+                "log" -> LogUI(onBack = { currentScreen = "dashboard" })
                 "pairing" -> PairingUI(
                     onBack = { currentScreen = "dashboard" },
                     onPairPosition = { pos ->
@@ -113,6 +123,8 @@ class MainActivity : ComponentActivity() {
             }
 
             UpdateDialogHost()
+            // Sticky, full-screen alarm overlay: survives the alarm clearing itself.
+            AlarmOverlayHost()
             // Head units often stay on this screen for hours and get online late;
             // the check itself is throttled inside UpdateManager.
             LaunchedEffect(Unit) {

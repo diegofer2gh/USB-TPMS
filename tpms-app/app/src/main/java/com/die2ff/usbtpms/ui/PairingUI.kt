@@ -58,13 +58,17 @@ private val TIRE_POSITIONS = listOf(
 fun PairingUI(onBack: () -> Unit, onPairPosition: (Int) -> Unit) {
     val pairingState by TpmsManager.pairingState.collectAsState()
     val sensorIds by TpmsManager.sensorIds.collectAsState()
+    val scanState by TpmsManager.sensorScan.collectAsState()
     var editingPosition by remember { mutableStateOf<PairingPosition?>(null) }
 
     LaunchedEffect(Unit) { TpmsManager.querySensorIds() }
 
     DisposableEffect(Unit) {
         TpmsManager.stopPairing()
-        onDispose { TpmsManager.stopPairing() }
+        onDispose {
+            TpmsManager.stopPairing()
+            TpmsManager.stopSensorScan()
+        }
     }
     Box(
         modifier = Modifier.fillMaxSize()
@@ -96,6 +100,43 @@ fun PairingUI(onBack: () -> Unit, onPairPosition: (Int) -> Unit) {
                 }
             }
             WizardInstruction(pairingState)
+            // Search for sensors that are present but not yet registered: we do not need
+            // their ID beforehand, the receiver learns them while in pairing mode.
+            Row(modifier = Modifier.fillMaxWidth().padding(top = 8.dp),
+                horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Button(
+                    onClick = {
+                        if (scanState.active) TpmsManager.stopSensorScan()
+                        else TpmsManager.startSensorScan()
+                    },
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = if (scanState.active) Color(0xFFC62828) else Accent.copy(alpha = 0.3f)),
+                    shape = RoundedCornerShape(10.dp),
+                    modifier = Modifier.weight(1f).height(48.dp)
+                ) {
+                    Text(
+                        if (scanState.active) stringResource(R.string.scan_stop)
+                        else stringResource(R.string.scan_start),
+                        color = Color.White, fontSize = 15.sp, fontWeight = FontWeight.SemiBold
+                    )
+                }
+            }
+            if (scanState.active) {
+                val label = scanState.currentPosition?.let { pos ->
+                    tireLabel(TireNames.forPosition(pos) ?: TireNames.FRONT_LEFT)
+                } ?: ""
+                Text(
+                    stringResource(R.string.scan_progress, label, scanState.remainingSec),
+                    color = Color(0xFFFFD600), fontSize = 15.sp, fontWeight = FontWeight.SemiBold,
+                    modifier = Modifier.padding(top = 4.dp)
+                )
+            } else if (scanState.found.isNotEmpty() || scanState.message != null) {
+                Text(
+                    stringResource(R.string.scan_finished, scanState.found.size),
+                    color = AccentGreen, fontSize = 15.sp, fontWeight = FontWeight.SemiBold,
+                    modifier = Modifier.padding(top = 4.dp)
+                )
+            }
             Spacer(modifier = Modifier.height(16.dp))
             val handleCardClick: (Int) -> Unit = { pos ->
                 if (pairingState is PairingState.Pairing && (pairingState as PairingState.Pairing).positionCode == pos)

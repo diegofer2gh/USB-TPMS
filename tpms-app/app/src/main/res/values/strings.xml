@@ -7,6 +7,7 @@
     <string name="usb_waiting">○ Waiting for USB</string>
     <string name="action_id_study">ID Study 🔔</string>
     <string name="action_settings">Settings ⚙️</string>
+    <string name="action_log">Log 📜</string>
 
     <!-- Tyre names -->
     <string name="tire_front_left">Front Left</string>
@@ -115,6 +116,53 @@
     <string name="sensor_id_label">Sensor ID</string>
     <string name="sensor_id_invalid">The ID must be exactly 8 hex characters (0-9, A-F).</string>
     <string name="sensor_id_write">Write</string>
+
+    <!-- Diagnostic log -->
+    <string name="section_diagnostics">📜  Diagnostics</string>
+    <string name="diagnostics_desc">Full log of received frames, alarms, pairing and sensor searches. Export it with Share or open a GitHub issue with it.</string>
+    <string name="open_log">Open diagnostic log 📜</string>
+    <string name="log_title">📜 Diagnostic log</string>
+    <string name="log_lines">%1$d lines</string>
+    <string name="log_share">Share 📤</string>
+    <string name="log_issue">GitHub issue 🐞</string>
+    <string name="log_only_alarms">Alarms only</string>
+    <string name="log_autoscroll">Auto-scroll</string>
+    <string name="log_clear">Clear</string>
+    <string name="log_share_chooser">Share diagnostic log</string>
+    <string name="log_issue_title">USB-TPMS v%1$s — diagnostic report</string>
+    <string name="log_issue_body">**What happened**\n\n\n**Steps to reproduce**\n\n\n**Diagnostic log (latest lines)**\n\n```\n%1$s\n```\n\n_Please attach the full log exported from the app (Share) if possible._</string>
+
+    <!-- Alarm kinds + overlay details -->
+    <string name="alarm_kind_fast_leak">Fast leak / hardware alarm</string>
+    <string name="alarm_kind_low">Low pressure</string>
+    <string name="alarm_kind_high">High pressure</string>
+    <string name="alarm_kind_temp">High temperature</string>
+    <string name="alarm_kind_slow_leak">Slow leak</string>
+    <string name="alarm_kind_batt">Low battery</string>
+    <string name="alarm_kind_offline">Sensor offline</string>
+    <string name="detail_pressure">Pressure: %1$s</string>
+    <string name="detail_temperature">Temperature: %1$s</string>
+    <string name="detail_status">Status byte: %1$s%2$s%3$s</string>
+    <string name="detail_status_no_signal"> (no signal)</string>
+    <string name="detail_status_low_battery"> (low battery)</string>
+    <string name="detail_last_reading">Last fresh reading: %1$ds ago</string>
+    <string name="detail_sensor_id">Sensor ID: %1$s</string>
+    <string name="detail_thresholds">Thresholds: low %1$s, high %2$s, temp %3$d °C</string>
+    <string name="detail_no_data">No data received for this sensor yet.</string>
+    <string name="value_unknown">unknown</string>
+
+    <!-- Alarm overlay -->
+    <string name="alarm_overlay_title">TYRE ALARM</string>
+    <string name="alarm_overlay_details">Details at the moment of the alarm</string>
+    <string name="alarm_overlay_time">Alarm time: %1$s</string>
+    <string name="alarm_overlay_hint">This alert stays on screen until you tap the button, so you can read which tyre failed and why.</string>
+    <string name="alarm_overlay_dismiss">Understood — close alert</string>
+
+    <!-- Sensor search -->
+    <string name="scan_start">🔍 Search new sensors</string>
+    <string name="scan_stop">■ Stop search</string>
+    <string name="scan_progress">Searching %1$s… %2$ds</string>
+    <string name="scan_finished">Search finished — %1$d sensor(s) detected. See the log for details.</string>
 
     <!-- In-app updates -->
     <string name="update_available">🔄  Update available</string>

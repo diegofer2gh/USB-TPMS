@@ -54,7 +54,12 @@ private val AccentGreen = Color(0xFF00E676)
 private val CompactDashboardHeight = 560.dp
 
 @Composable
-fun TpmsDashboard(state: TpmsState, onPairingClick: () -> Unit, onSettingsClick: () -> Unit) {
+fun TpmsDashboard(
+    state: TpmsState,
+    onPairingClick: () -> Unit,
+    onSettingsClick: () -> Unit,
+    onLogClick: () -> Unit = {}
+) {
     val useBar          by TpmsManager.useBar.collectAsState()
     val lowPressurePsi  by TpmsManager.lowPressurePsi.collectAsState()
     val highPressurePsi by TpmsManager.highPressurePsi.collectAsState()
@@ -147,6 +152,10 @@ fun TpmsDashboard(state: TpmsState, onPairingClick: () -> Unit, onSettingsClick:
                 Button(onClick = onSettingsClick, colors = ButtonDefaults.buttonColors(containerColor = Surface2),
                     shape = RoundedCornerShape(12.dp), modifier = Modifier.height(56.dp).weight(1f)) {
                     Text(stringResource(R.string.action_settings), color = Color.White, fontSize = 17.sp, fontWeight = FontWeight.SemiBold)
+                }
+                Button(onClick = onLogClick, colors = ButtonDefaults.buttonColors(containerColor = Surface2),
+                    shape = RoundedCornerShape(12.dp), modifier = Modifier.height(56.dp).weight(0.7f)) {
+                    Text(stringResource(R.string.action_log), color = Color.White, fontSize = 17.sp, fontWeight = FontWeight.SemiBold)
                 }
             }
             }
