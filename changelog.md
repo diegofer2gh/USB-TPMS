@@ -1,3 +1,11 @@
+# Changelog - v1.20 Pairing screen uses the live car diagram (2026-12-21)
+
+* **Pairing screen car diagram:** the pairing wizard now draws the same `CarDiagram` as the dashboard instead of a static outline plus dots. The wheel of the position being paired pulses in the accent blue and turns green once pairing succeeds, and the wheel colours of the other positions reflect their live state. When the spare tyre is enabled, its fifth wheel is shown too.
+* **Shared drawing:** `CarDiagram` gained optional `highlightPositionCode`, `highlightColor`, `highlightAlpha` and `showSpare` parameters, so both screens use one implementation. The old `car_outline.xml` vector is no longer needed and has been removed.
+* Version 1.20 (20).
+
+---
+
 # Changelog - v1.19 New icon and redesigned dashboard (2026-12-21)
 
 * **New app icon:** the "TPMS" tyre-with-gauge icon is redrawn as a **golden tyre** (`#E3B341`) with tread notches and a **teal pressure gauge** (`#79D2BE`) in the hub, on the app's dark background. Regenerated for every density (48–192 px) plus the adaptive vector foreground/background and the round variant. The generator lives in `tpms-app/build_icon.py`.
