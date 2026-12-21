@@ -1,0 +1,19 @@
+tpms-app/app/build.gradle.kts
+  s_64f88586e91fa2::t_f51f110e088042 22-23
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.6",
+  "base_commit_sha": "9e973bfabe7d98d754d5780dd1de719d12c8e9e6",
+  "prompts": {},
+  "sessions": {
+    "s_64f88586e91fa2": {
+      "agent_id": {
+        "tool": "opencode",
+        "id": "ses_d68476ac4ffeSrDODydD3G9OL7",
+        "model": "inditex/KAIA/deepseek-v4.1-flash"
+      },
+      "human_author": "Diego Fernandez Fernandez <diegoff@tempe.es>"
+    }
+  }
+}
