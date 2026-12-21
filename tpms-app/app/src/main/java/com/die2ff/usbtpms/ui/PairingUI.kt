@@ -10,6 +10,8 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.runtime.LaunchedEffect
+import kotlinx.coroutines.delay
 import com.die2ff.usbtpms.PairingState
 import com.die2ff.usbtpms.PairingStep
 import androidx.compose.ui.Alignment
@@ -28,11 +30,6 @@ import com.die2ff.usbtpms.R
 import com.die2ff.usbtpms.TpmsManager
 import com.die2ff.usbtpms.i18n.TireNames
 import com.die2ff.usbtpms.i18n.tireLabel
-import androidx.compose.foundation.Image
-import androidx.compose.foundation.Canvas
-import androidx.compose.ui.res.painterResource
-import androidx.compose.ui.graphics.ColorFilter
-import androidx.compose.ui.geometry.Offset
 
 private val Surface0    = Color(0xFF0B0D14)
 private val Surface1    = Color(0xFF161A24)
@@ -257,53 +254,26 @@ private fun PairingCarOutline(activePositionCode: Int?, isSuccess: Boolean) {
         initialValue = 0.3f, targetValue = 1f,
         animationSpec = infiniteRepeatable(tween(750), RepeatMode.Reverse), label = "alpha"
     )
-    Box(
-        modifier = Modifier.width(96.dp).fillMaxHeight(0.9f),
-        contentAlignment = Alignment.Center
-    ) {
-        Image(
-            painter = painterResource(id = R.drawable.car_outline),
-            contentDescription = "Car outline",
-            modifier = Modifier.fillMaxSize(),
-            colorFilter = ColorFilter.tint(Color.White.copy(alpha = 0.15f))
-        )
-        Canvas(modifier = Modifier.fillMaxSize()) {
-            val w = size.width
-            val h = size.height
-            val positions = listOf(0, 1, 16, 17, 5)
-            positions.forEach { pos ->
-                val isActive = activePositionCode == pos
-                if (isActive) {
-                    val color = if (isSuccess) AccentGreen else Accent
-                    val alpha = if (isSuccess) 1f else pulseAlpha
-                    val cx = when (pos) {
-                        0 -> w * 20f / 120f
-                        16 -> w * 20f / 120f
-                        5 -> w * 60f / 120f
-                        1 -> w * 100f / 120f
-                        else -> w * 100f / 120f
-                    }
-                    val cy = when (pos) {
-                        0 -> h * 60f / 240f
-                        1 -> h * 60f / 240f
-                        16 -> h * 180f / 240f
-                        17 -> h * 180f / 240f
-                        else -> h * 210f / 240f
-                    }
-                    drawCircle(
-                        color = color.copy(alpha = alpha * 0.35f),
-                        radius = w * 14f / 120f,
-                        center = Offset(cx, cy)
-                    )
-                    drawCircle(
-                        color = color,
-                        radius = w * 6f / 120f,
-                        center = Offset(cx, cy)
-                    )
-                }
-            }
-        }
-    }
+    val spareEnabled by TpmsManager.spareEnabled.collectAsState()
+    val tpmsState by TpmsManager.tpmsState.collectAsState()
+    val offlineMinutes by TpmsManager.offlineAlarmMinutes.collectAsState()
+    // The wheel colours depend on how long ago each sensor was heard, so keep a clock
+    // ticking just like the dashboard does.
+    var currentTime by remember { mutableStateOf(System.currentTimeMillis()) }
+    LaunchedEffect(Unit) { while (true) { delay(1000); currentTime = System.currentTimeMillis() } }
+
+    // Same car drawing as the dashboard, but highlighting the position being paired.
+    // When the position is still unknown (nothing selected) the car is shown plain.
+    CarDiagram(
+        state = tpmsState,
+        currentTime = currentTime,
+        offlineMinutes = offlineMinutes,
+        highlightPositionCode = activePositionCode,
+        highlightColor = if (isSuccess) AccentGreen else Accent,
+        highlightAlpha = if (isSuccess) 1f else pulseAlpha,
+        showSpare = spareEnabled,
+        modifier = Modifier.width(96.dp).fillMaxHeight(0.9f)
+    )
 }
 
 @Composable

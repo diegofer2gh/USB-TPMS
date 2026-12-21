@@ -198,19 +198,40 @@ fun wheelStateColor(
     return AccentGreen
 }
 
-/** Car silhouette with its four wheels painted from the live tyre state. */
+/**
+ * Car silhouette with its wheels painted from the live tyre state.
+ *
+ * It is shared by the dashboard (no highlight, no spare wheel) and by the pairing screen,
+ * which highlights the position being paired. [highlightPositionCode] overrides the colour
+ * of that wheel, and [highlightAlpha] lets the caller pulse it.
+ */
 @Composable
 fun CarDiagram(
     state: TpmsState,
     currentTime: Long,
     offlineMinutes: Int,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    highlightPositionCode: Int? = null,
+    highlightColor: Color = Accent,
+    highlightAlpha: Float = 1f,
+    showSpare: Boolean = false
 ) {
     val activeAlarms = TpmsManager.activeAlarms.collectAsState().value
-    val flColor = wheelStateColor(state.frontLeft,  activeAlarms[TireNames.FRONT_LEFT],  currentTime, offlineMinutes)
-    val frColor = wheelStateColor(state.frontRight, activeAlarms[TireNames.FRONT_RIGHT], currentTime, offlineMinutes)
-    val rlColor = wheelStateColor(state.rearLeft,   activeAlarms[TireNames.REAR_LEFT],   currentTime, offlineMinutes)
-    val rrColor = wheelStateColor(state.rearRight,  activeAlarms[TireNames.REAR_RIGHT],  currentTime, offlineMinutes)
+    val wheelColors = mapOf(
+        0x00 to wheelStateColor(state.frontLeft,  activeAlarms[TireNames.FRONT_LEFT],  currentTime, offlineMinutes),
+        0x01 to wheelStateColor(state.frontRight, activeAlarms[TireNames.FRONT_RIGHT], currentTime, offlineMinutes),
+        0x10 to wheelStateColor(state.rearLeft,   activeAlarms[TireNames.REAR_LEFT],   currentTime, offlineMinutes),
+        0x11 to wheelStateColor(state.rearRight,  activeAlarms[TireNames.REAR_RIGHT],  currentTime, offlineMinutes),
+        0x05 to wheelStateColor(state.spare,      activeAlarms[TireNames.SPARE],      currentTime, offlineMinutes)
+    )
+    // Wheel centres in fraction-of-size coordinates, matching the body drawn below.
+    val wheelPositions = listOf(
+        0x00 to Pair(0.15f, 0.28f),
+        0x01 to Pair(0.85f, 0.28f),
+        0x10 to Pair(0.15f, 0.72f),
+        0x11 to Pair(0.85f, 0.72f),
+        0x05 to Pair(0.50f, 0.87f)
+    )
     val bodyColor = Color(0xFF2A2D35)
     val outline   = Color(0xFF454A57)
 
@@ -257,25 +278,44 @@ fun CarDiagram(
         val wheelH = h * 0.13f
         val wheelCorner = androidx.compose.ui.geometry.CornerRadius(wheelW * 0.35f, wheelH * 0.35f)
         val innerCorner = androidx.compose.ui.geometry.CornerRadius(wheelW * 0.2f, wheelH * 0.2f)
-        fun wheel(cx: Float, cy: Float, color: Color) {
+
+        fun wheel(cx: Float, cy: Float, color: Color, scale: Float, haloAlpha: Float) {
+            val cw = wheelW * scale
+            val ch = wheelH * scale
+            if (haloAlpha > 0f) {
+                drawCircle(
+                    color = color.copy(alpha = haloAlpha * 0.35f),
+                    radius = cw * 1.15f,
+                    center = androidx.compose.ui.geometry.Offset(x(cx), y(cy))
+                )
+            }
             drawRoundRect(
                 color = color,
-                topLeft = androidx.compose.ui.geometry.Offset(x(cx) - wheelW * 0.5f, y(cy) - wheelH * 0.5f),
-                size = androidx.compose.ui.geometry.Size(wheelW, wheelH),
+                topLeft = androidx.compose.ui.geometry.Offset(x(cx) - cw * 0.5f, y(cy) - ch * 0.5f),
+                size = androidx.compose.ui.geometry.Size(cw, ch),
                 cornerRadius = wheelCorner
             )
             // subtle inner dark line so the wheel reads as a tyre
             drawRoundRect(
                 color = Color(0x33000000),
-                topLeft = androidx.compose.ui.geometry.Offset(x(cx) - wheelW * 0.5f, y(cy) - wheelH * 0.1667f),
-                size = androidx.compose.ui.geometry.Size(wheelW, wheelH * 0.3333f),
+                topLeft = androidx.compose.ui.geometry.Offset(x(cx) - cw * 0.5f, y(cy) - ch * 0.1667f),
+                size = androidx.compose.ui.geometry.Size(cw, ch * 0.3333f),
                 cornerRadius = innerCorner
             )
         }
-        wheel(0.15f, 0.28f, flColor)
-        wheel(0.85f, 0.28f, frColor)
-        wheel(0.15f, 0.72f, rlColor)
-        wheel(0.85f, 0.72f, rrColor)
+
+        wheelPositions.forEach { (code, pos) ->
+            if (code == 0x05 && !showSpare) return@forEach
+            val isHighlighted = code == highlightPositionCode
+            val color = if (isHighlighted) highlightColor else wheelColors.getValue(code)
+            wheel(
+                cx = pos.first,
+                cy = pos.second,
+                color = color,
+                scale = if (code == 0x05) 0.78f else 1f,
+                haloAlpha = if (isHighlighted) highlightAlpha else 0f
+            )
+        }
     }
 }
 
