@@ -1,0 +1,35 @@
+tpms-app/app/build.gradle.kts
+  s_64f88586e91fa2::t_e1d5f831b5efcd 22-23
+tpms-app/app/src/main/java/com/die2ff/usbtpms/ui/TpmsUI.kt
+  s_64f88586e91fa2::t_e2a0172756a736 5,41-47,71,87,104,112-113,116,123-125,131,149,151-155,157-161,163-167,176-281,287,397-407,409-410,415,417
+tpms-app/app/src/main/res/drawable/ic_launcher_background.xml
+  s_3a3ddd7e3a45a3::t_17fe1c89fb955f 16-17
+tpms-app/app/src/main/res/drawable/ic_launcher_foreground.xml
+  s_3a3ddd7e3a45a3::t_117eb857b04a25 7,9-16,20-24,26-28,31-32,34-35,38-39,41-42,45-46,48-49,51-52
+tpms-app/build_icon.py
+  s_3a3ddd7e3a45a3::t_c67794f217acf4 12-20,27,34,38-49,51,53,57,60,62-63,65-77,79,82,84-86,93-94,97,101,108-109
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.6",
+  "base_commit_sha": "e89faab7340e889a05c610e5d4eebe3ac6333972",
+  "prompts": {},
+  "sessions": {
+    "s_3a3ddd7e3a45a3": {
+      "agent_id": {
+        "tool": "opencode",
+        "id": "ses_d6839de7bfferoJDeE4w3mk9Pa",
+        "model": "inditex/KAIA/deepseek-v4.1-flash"
+      },
+      "human_author": "Diego Fernandez Fernandez <diegoff@tempe.es>"
+    },
+    "s_64f88586e91fa2": {
+      "agent_id": {
+        "tool": "opencode",
+        "id": "ses_d68476ac4ffeSrDODydD3G9OL7",
+        "model": "inditex/KAIA/deepseek-v4.1-flash"
+      },
+      "human_author": "Diego Fernandez Fernandez <diegoff@tempe.es>"
+    }
+  }
+}
