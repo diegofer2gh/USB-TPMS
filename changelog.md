@@ -1,3 +1,16 @@
+# Changelog - v1.19 New icon and redesigned dashboard (2026-12-21)
+
+* **New app icon:** the "TPMS" tyre-with-gauge icon is redrawn as a **golden tyre** (`#E3B341`) with tread notches and a **teal pressure gauge** (`#79D2BE`) in the hub, on the app's dark background. Regenerated for every density (48–192 px) plus the adaptive vector foreground/background and the round variant. The generator lives in `tpms-app/build_icon.py`.
+* **Dashboard redesigned** to match the reference layout:
+  * flat near-black background (`#1C1D22`) instead of the radial gradient;
+  * tyre cards use a **teal-tinted fill** (`#1A2833`) with a **luminous blue border** (`#3E667F`) and **no elevation/shadow**;
+  * the car diagram is drawn in Compose (`CarDiagram`) and its **four wheels are painted from the live tyre state**: **green** when the sensor reports normally, **orange** when no data is arriving (or the battery is low), **red** for a pressure / leak / temperature problem;
+  * action buttons are now **pill-shaped** chips on the same dark surface.
+* **Card colours follow the same rules:** normal cards keep the teal fill; a silent sensor or low battery shows an amber border; pressure/leak/temperature alarms keep the pulsing red.
+* Version 1.19 (19).
+
+---
+
 # Changelog - v1.18 Configurable silent-sensor alert (2026-12-21)
 
 * **No more false "sensor offline" alarms after a couple of minutes.** The old fixed 30-second threshold turned any short silence into an alarm. A TPMS sensor legitimately sleeps for long periods (parked car, stable pressure), so this was wrong.
