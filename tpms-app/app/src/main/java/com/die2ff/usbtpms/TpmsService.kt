@@ -36,7 +36,8 @@ class TpmsService : Service() {
     companion object {
         private const val ACTION_USB_PERMISSION = "com.die2ff.usbtpms.USB_PERMISSION_SVC"
         private const val ALARM_REPEAT_MS = 60_000L  // repeat sound every 60 seconds
-        private const val OFFLINE_ALARM_MS = 30_000L // sound an alarm if a paired tire stops reporting
+        /** How often the offline/silent-sensor check is re-evaluated (the threshold itself is user-set). */
+        private const val OFFLINE_CHECK_TICK_MS = 15_000L
     }
 
     private val serviceScope = CoroutineScope(CoroutineName("TpmsServiceScope") + Job())
@@ -56,6 +57,8 @@ class TpmsService : Service() {
     // Alarm state
     @Volatile private var isAlarmActive = false
     private var lastActiveAlarmKey: String? = null
+    /** Last silent-sensor notice shown in the notification, to avoid re-posting it every frame. */
+    private var lastQuietNoticeKey: String? = null
     private var savedAlarmVolume: Int = -1 // saved original volume to restore on stop
 
     // Repeating sound runnable - fires every ALARM_REPEAT_MS while alarm is active
@@ -351,7 +354,7 @@ class TpmsService : Service() {
         // re-fires — without this, a full signal loss would never trigger the offline alarm.
         serviceScope.launch {
             while (isActive) {
-                delay(OFFLINE_ALARM_MS)
+                delay(OFFLINE_CHECK_TICK_MS)
                 evaluateAlarms(TpmsManager.tpmsState.value)
             }
         }
@@ -372,6 +375,13 @@ class TpmsService : Service() {
 
     /** Last alarm key reported per tyre, so transitions are logged once and not every frame. */
     private val lastAlarmPerTire = java.util.concurrent.ConcurrentHashMap<String, String>()
+
+    /** Human-readable silence duration for the offline alert ("12 min", "1 h 05 min"). */
+    private fun formatSilence(ageMs: Long): String {
+        val totalMin = (ageMs / 60_000L).toInt()
+        return if (totalMin < 60) getString(R.string.silence_minutes, totalMin)
+               else getString(R.string.silence_hours, totalMin / 60, totalMin % 60)
+    }
 
     private fun alarmKindLabel(key: String): String = when {
         key.endsWith(":FastLeak") -> getString(R.string.alarm_kind_fast_leak)
@@ -442,6 +452,9 @@ class TpmsService : Service() {
         val highTmp       = TpmsManager.highTempC.value
         val useBar        = TpmsManager.useBar.value
         val useFahrenheit = TpmsManager.useFahrenheit.value
+        val offlineMinutes = TpmsManager.offlineAlarmMinutes.value
+        val offlineThresholdMs = offlineMinutes * 60_000L
+        val offlineAlarmSound = TpmsManager.offlineAlarmSound.value
         val now           = System.currentTimeMillis()
 
         var globalActiveAlarmMsg: String? = null
@@ -453,6 +466,10 @@ class TpmsService : Service() {
         var newlyRaisedKey: String? = null
         var newlyRaisedTire: String? = null
         var newlyRaisedSeverity = -1
+        // A silent sensor is not a safety emergency by default: it is reported on the tyre
+        // card and as a quiet notification, without sound or full-screen overlay.
+        var silentInfoMsg: String? = null
+        var silentInfoKey: String? = null
 
         val pState = TpmsManager.pairingState.value
         val pairingPositionCode = if (pState is PairingState.Pairing) pState.positionCode else null
@@ -532,17 +549,25 @@ class TpmsService : Service() {
                     tireAlarmKey = "$name:Batt"
                     tireAlarmMsg = getString(R.string.alarm_low_battery, tireLabel(name))
                 }
-                // 7. Offline / Signal Lost Alarm (only when USB is connected and this specific sensor dropped).
+                // 7. Sensor silent / Offline Alarm (only when USB is connected and this specific
+                // sensor dropped). The threshold and whether it is audible are user settings: a
+                // silent sensor (dead battery, receiver out of range) is a different problem from
+                // a tyre losing pressure, so by default it only shows on the card/notification.
                 // The spare sensor only transmits when its pressure changes or the wheel turns,
                 // so it is normal for it to stay silent for long periods: never alarm on it.
-                else if (name != TireNames.SPARE) {
-                    val ageMs = now - tire.lastUpdatedMs
-                    if (ageMs > OFFLINE_ALARM_MS) {
+                else if (name != TireNames.SPARE && offlineMinutes > 0) {
+                    val ageMs = now - tire.lastHeardMs
+                    if (ageMs > offlineThresholdMs) {
                         tireAlarmKey = "$name:Offline"
-                        tireAlarmMsg = getString(R.string.alarm_offline, tireLabel(name), ageMs / 1000)
+                        tireAlarmMsg = getString(R.string.alarm_offline, tireLabel(name), formatSilence(ageMs))
                     }
                 }
             }
+
+            // A silent sensor (offline) is informational by default: it does not play the
+            // loud alarm nor pop the full-screen overlay, it only updates the tyre card and
+            // a low-priority notification. The user can promote it to a real alarm in Settings.
+            val isSilentInfo = tireAlarmKey?.endsWith(":Offline") == true && !offlineAlarmSound
 
             TpmsManager.updateActiveAlarm(name, tireAlarmKey)
 
@@ -557,7 +582,7 @@ class TpmsService : Service() {
                     // A snoozed alarm must not pop the overlay (the user silenced it).
                     val snoozeUntil = TpmsManager.snoozedAlarms[tireAlarmKey] ?: 0L
                     val severity = alarmSeverity(tireAlarmKey)
-                    if (now >= snoozeUntil && severity > newlyRaisedSeverity) {
+                    if (!isSilentInfo && now >= snoozeUntil && severity > newlyRaisedSeverity) {
                         newlyRaisedSeverity = severity
                         newlyRaisedKey = tireAlarmKey
                         newlyRaisedMsg = tireAlarmMsg
@@ -574,11 +599,19 @@ class TpmsService : Service() {
             if (tireAlarmKey != null) {
                 val snoozeTime = TpmsManager.snoozedAlarms[tireAlarmKey] ?: 0L
                 if (now >= snoozeTime) {
-                    val severity = alarmSeverity(tireAlarmKey)
-                    if (severity > highestSeverity) {
-                        highestSeverity = severity
-                        globalActiveAlarmKey = tireAlarmKey
-                        globalActiveAlarmMsg = tireAlarmMsg
+                    if (isSilentInfo) {
+                        // Keep the quiet notice; a real safety alarm always wins over it.
+                        if (silentInfoMsg == null) {
+                            silentInfoMsg = tireAlarmMsg
+                            silentInfoKey = tireAlarmKey
+                        }
+                    } else {
+                        val severity = alarmSeverity(tireAlarmKey)
+                        if (severity > highestSeverity) {
+                            highestSeverity = severity
+                            globalActiveAlarmKey = tireAlarmKey
+                            globalActiveAlarmMsg = tireAlarmMsg
+                        }
                     }
                 }
             }
@@ -622,10 +655,26 @@ class TpmsService : Service() {
                 if (newlyRaisedKey != null || !isAlarmActive) {
                     overlayInfo?.let { TpmsManager.showAlarmOverlay(it) }
                 }
+            } else if (silentInfoMsg != null) {
+                // Sensor-silent notice: never sounds and never covers the screen. It just
+                // updates the persistent notification so the driver can see it at a glance.
+                if (isAlarmActive) {
+                    stopAlarmSound()
+                    lastActiveAlarmKey = null
+                }
+                // Re-post only when the notice changes, so a silent tyre does not rewrite the
+                // notification on every frame.
+                if (silentInfoKey != lastQuietNoticeKey) {
+                    lastQuietNoticeKey = silentInfoKey
+                    updateNotification(silentInfoMsg, silentInfoKey, quiet = true)
+                }
             } else {
                 if (isAlarmActive) {
                     stopAlarmSound()
                     lastActiveAlarmKey = null
+                }
+                if (lastQuietNoticeKey != null) {
+                    lastQuietNoticeKey = null
                     updateNotification(null, null)
                 }
             }
@@ -870,9 +919,11 @@ class TpmsService : Service() {
         }
     }
 
-    private fun createNotification(alertMsg: String? = null, alertKey: String? = null): Notification {
+    private fun createNotification(alertMsg: String? = null, alertKey: String? = null, quiet: Boolean = false): Notification {
         val isAlert = alertMsg != null && alertKey != null
-        val channelId = if (isAlert) "TPMS_ALERT_CHANNEL" else "TPMS_CHANNEL"
+        // A quiet alert (silent sensor) stays on the low-importance channel: no heads-up
+        // banner, no sound, no full-screen intent. It is informative, not an emergency.
+        val channelId = if (isAlert && !quiet) "TPMS_ALERT_CHANNEL" else "TPMS_CHANNEL"
         val builder = NotificationCompat.Builder(this, channelId)
             .setSmallIcon(android.R.drawable.ic_dialog_info)
             .setOnlyAlertOnce(true)
@@ -884,17 +935,23 @@ class TpmsService : Service() {
         }
         val appIntent = Intent(this, MainActivity::class.java).apply {
             addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP)
-            if (isAlert) putExtra("TRIGGER_ALARM", true)
+            if (isAlert && !quiet) putExtra("TRIGGER_ALARM", true)
         }
         val appPi = PendingIntent.getActivity(this, 102, appIntent, appFlags)
         builder.setContentIntent(appPi)
 
         if (alertMsg != null && alertKey != null) {
-            builder.setContentTitle(getString(R.string.notif_alert_title))
+            builder.setContentTitle(getString(if (quiet) R.string.notif_notice_title else R.string.notif_alert_title))
                 .setContentText(alertMsg)
-                .setPriority(NotificationCompat.PRIORITY_HIGH)
-                .setCategory(NotificationCompat.CATEGORY_ALARM)
-                .setColor(Color.RED)
+                .setPriority(if (quiet) NotificationCompat.PRIORITY_LOW else NotificationCompat.PRIORITY_HIGH)
+                .setCategory(if (quiet) NotificationCompat.CATEGORY_STATUS else NotificationCompat.CATEGORY_ALARM)
+                .setColor(if (quiet) Color.rgb(255, 170, 0) else Color.RED)
+
+            if (quiet) {
+                // Informative only: no full-screen intent, no wake-up, no sound.
+                builder.setStyle(NotificationCompat.BigTextStyle().bigText(alertMsg))
+                return builder.build()
+            }
 
             // Wake the screen and bring the app to front even when the phone is locked
             // or fully backgrounded.
@@ -927,8 +984,8 @@ class TpmsService : Service() {
         return builder.build()
     }
 
-    private fun updateNotification(alertMsg: String? = null, alertKey: String? = null) {
+    private fun updateNotification(alertMsg: String? = null, alertKey: String? = null, quiet: Boolean = false) {
         val nm = getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
-        nm.notify(1, createNotification(alertMsg, alertKey))
+        nm.notify(1, createNotification(alertMsg, alertKey, quiet))
     }
 }

@@ -210,6 +210,7 @@ object TpmsLog {
         sb.appendLine("USB connected: ${TpmsManager.isConnected.value}")
         sb.appendLine("Spare enabled: ${TpmsManager.spareEnabled.value}")
         sb.appendLine("Thresholds: low=${TpmsManager.lowPressurePsi.value} psi, high=${TpmsManager.highPressurePsi.value} psi, temp=${TpmsManager.highTempC.value} C")
+        sb.appendLine("Silent-sensor alert: ${TpmsManager.offlineAlarmMinutes.value} min (0 = off), sound=${TpmsManager.offlineAlarmSound.value}")
         sb.appendLine("Sensor IDs: ${TpmsManager.sensorIds.value.entries.joinToString(", ") { "0x${it.key.toString(16)}:${it.value}" }.ifEmpty { "none" }}")
         val state = TpmsManager.tpmsState.value
         listOf(
@@ -217,11 +218,11 @@ object TpmsLog {
             "RL" to state.rearLeft, "RR" to state.rearRight, "SP" to state.spare
         ).forEach { (name, tire) ->
             if (tire != null) {
-                val age = (System.currentTimeMillis() - tire.lastReportMs) / 1000
+                val age = (System.currentTimeMillis() - tire.lastHeardMs) / 1000
                 sb.appendLine(
                     "$name: ${"%.1f".format(tire.pressurePsi)} psi, ${tire.temperatureC} C, " +
                     "status=0x${tire.status.toString(16).padStart(2, '0')}, noSignal=${tire.noSignal}, " +
-                    "batteryLow=${tire.isLowBattery}, lastReading=${age}s ago"
+                    "batteryLow=${tire.isLowBattery}, lastHeard=${age}s ago"
                 )
             }
         }

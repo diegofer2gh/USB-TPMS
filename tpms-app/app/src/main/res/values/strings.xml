@@ -221,6 +221,7 @@
     <string name="channel_alerts">TPMS Alerts</string>
     <string name="channel_alerts_desc">Critical TPMS tire pressure and temperature alarms</string>
     <string name="notif_alert_title">⚠️ TPMS Alert!</string>
+    <string name="notif_notice_title">ℹ️ TPMS notice</string>
     <string name="notif_monitoring_title">TPMS Monitoring Active</string>
     <string name="notif_monitoring_text">Monitoring tire pressure in background…</string>
     <string name="notif_snooze_action">Snooze 10 Min</string>
@@ -236,7 +237,19 @@
     <string name="alarm_slow_leak_bar">%1$s Slow Leak! %2$.2f Bar</string>
     <string name="alarm_slow_leak_psi">%1$s Slow Leak! %2$.1f PSI</string>
     <string name="alarm_low_battery">%1$s Sensor Battery Low</string>
-    <string name="alarm_offline">%1$s Sensor Offline — no signal for %2$ds</string>
+    <string name="alarm_offline">%1$s Sensor Offline — no signal for %2$s</string>
+    <string name="silence_minutes">%1$d min</string>
+    <string name="silence_hours">%1$d h %2$02d min</string>
+
+    <!-- Silent-sensor settings -->
+    <string name="section_silent_sensor">📡  Silent Sensor Alert</string>
+    <string name="silent_sensor_threshold">Silence before alert</string>
+    <string name="silent_sensor_threshold_desc">Minutes without receiving data from a sensor before it is reported. A parked car can legitimately stay silent for a long time, so keep it generous. 0 disables the alert.</string>
+    <string name="silent_sensor_minutes">%1$d min</string>
+    <string name="silent_sensor_disabled">Off</string>
+    <string name="silent_sensor_sound">Sound + full-screen alarm</string>
+    <string name="silent_sensor_sound_desc">When off, a silent sensor is only shown on the tyre card and as a quiet notification. A tyre losing pressure always alarms normally.</string>
+    <string name="silent_sensor_note">A silent sensor usually means a dead battery, a sensor out of range or a receiver problem — not a tyre losing pressure. That is why it is kept separate from the pressure alarms.</string>
 
     <!-- MainActivity toasts -->
     <string name="toast_usb_permission_denied">USB permission denied. Cannot read TPMS data.</string>

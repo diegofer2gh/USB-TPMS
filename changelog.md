@@ -1,3 +1,17 @@
+# Changelog - v1.18 Configurable silent-sensor alert (2026-12-21)
+
+* **No more false "sensor offline" alarms after a couple of minutes.** The old fixed 30-second threshold turned any short silence into an alarm. A TPMS sensor legitimately sleeps for long periods (parked car, stable pressure), so this was wrong.
+* **Configurable silence threshold:** new **Settings → 📡 Silent Sensor Alert** lets you pick how many minutes without data trigger the notice (steps of 5 min, default **10 min**, **0 disables it**). `TpmsManager.offlineAlarmMinutes` / `setOfflineAlarmMinutes`, persisted in preferences.
+* **Configurable alert type:** a silent sensor is **informational by default** — it updates the tyre card and a quiet, low-priority notification, with **no sound and no full-screen overlay**. A new switch (**Sound + full-screen alarm**) promotes it to a real alarm if you want that. `TpmsManager.offlineAlarmSound` / `setOfflineAlarmSound`.
+* **Silent sensor is separated from pressure alarms:** low/high pressure, temperature, fast/slow leak and low battery keep their normal severity, sound and overlay. A silent sensor can never mask or be masked by them (a real safety alarm always wins).
+* **Correct silence measurement:** added `TireData.lastHeardMs` — the last time the receiver heard the sensor awake, regardless of whether the values changed. The alert and the card's Running/Idle/Signal Drop/Offline dot now use it instead of the receiver's constantly re-broadcast timestamp, so a parked car repeating identical readings is no longer flagged.
+* **Card "Signal Drop" fixed:** `isVehicleMoving` no longer relies on the re-broadcast timestamp (which made it almost always true and painted the diagnostic dot red within seconds).
+* **Diagnostic report** now includes the silent-sensor threshold and alert mode, and shows `lastHeard` per tyre.
+* **Spare-tyre card no longer clipped:** the fifth card is short and wide, so the vertical stack used by the four wheel cards did not fit and its readings were cut off by the card bounds. Wide-but-short cards now use a two-column layout (readings on the left, status/diagnostic/last reading on the right) with slightly smaller type, and the spare card is a bit taller (128 dp) so nothing is clipped.
+* Version 1.18 (18). Unit tests cover `lastHeardMs` and the defaults of the new settings.
+
+---
+
 # Changelog - v1.17 Diagnostic log, sticky alarm overlay, sensor search (2026-12-16)
 
 * **Diagnostic log (`log/TpmsLog.kt`):** every frame received (position + decoded pressure/temperature/status), every alarm raise/clear with the readings of that moment, pairing and ID operations, sensor searches, USB connect/disconnect/permission events and parser warnings are written to a rotating file (`files/logs/tpms.log`, 2 MB) and to an in-memory ring buffer. Repeated cached frames are throttled to one line per minute so the log stays readable. New **Log** screen (dashboard button + Settings → Diagnostics) with "Alarms only" filter, auto-scroll, clear, **Share** (full report through the system share sheet via a `FileProvider`) and **GitHub issue** (pre-filled issue with the latest lines).

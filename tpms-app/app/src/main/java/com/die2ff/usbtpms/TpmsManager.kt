@@ -114,6 +114,27 @@ object TpmsManager {
     private val _spareEnabled = MutableStateFlow(false)
     val spareEnabled = _spareEnabled.asStateFlow()
 
+    /**
+     * Minutes a sensor may stay silent (no fresh data) before an offline alert is raised.
+     * A TPMS sensor legitimately sleeps for long periods (parked car, stable pressure), so a
+     * few seconds of silence must never alarm. 0 disables the offline alert entirely.
+     */
+    private val _offlineAlarmMinutes = MutableStateFlow(DEFAULT_OFFLINE_MINUTES)
+    val offlineAlarmMinutes = _offlineAlarmMinutes.asStateFlow()
+
+    /**
+     * Whether a silent sensor plays the loud alarm sound and the full-screen overlay (true)
+     * or only updates the notification / tyre card (false). A silent sensor is a different
+     * kind of problem from a tyre losing pressure, so it is not treated as an emergency by
+     * default.
+     */
+    private val _offlineAlarmSound = MutableStateFlow(false)
+    val offlineAlarmSound = _offlineAlarmSound.asStateFlow()
+
+    /** Default: ten minutes of silence before an offline alert, notification only. */
+    const val DEFAULT_OFFLINE_MINUTES = 10
+    const val MAX_OFFLINE_MINUTES = 120
+
     /** Sensor hardware IDs per tyre position code, as read from / written to the receiver. */
     private val _sensorIds = MutableStateFlow<Map<Int, String>>(emptyMap())
     val sensorIds = _sensorIds.asStateFlow()
@@ -272,6 +293,8 @@ object TpmsManager {
             _calRr.value = p.getFloat("cal_rr", 0f)
             _calSpare.value = p.getFloat("cal_spare", 0f)
             _spareEnabled.value = p.getBoolean("spare_enabled", false)
+            _offlineAlarmMinutes.value = p.getInt("offline_alarm_minutes", DEFAULT_OFFLINE_MINUTES)
+            _offlineAlarmSound.value = p.getBoolean("offline_alarm_sound", false)
             val savedIds = p.getString("sensor_ids", null)
             if (savedIds != null) {
                 val parsed = mutableMapOf<Int, String>()
@@ -317,6 +340,16 @@ object TpmsManager {
     fun setSpareEnabled(enabled: Boolean) {
         _spareEnabled.value = enabled
         prefs?.edit()?.putBoolean("spare_enabled", enabled)?.apply()
+    }
+
+    fun setOfflineAlarmMinutes(minutes: Int) {
+        _offlineAlarmMinutes.value = minutes.coerceIn(0, MAX_OFFLINE_MINUTES)
+        prefs?.edit()?.putInt("offline_alarm_minutes", _offlineAlarmMinutes.value)?.apply()
+    }
+
+    fun setOfflineAlarmSound(enabled: Boolean) {
+        _offlineAlarmSound.value = enabled
+        prefs?.edit()?.putBoolean("offline_alarm_sound", enabled)?.apply()
     }
 
     fun positionName(positionCode: Int): String = when (positionCode) {

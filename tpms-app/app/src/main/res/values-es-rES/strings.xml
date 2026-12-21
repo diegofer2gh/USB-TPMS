@@ -222,6 +222,7 @@
     <string name="channel_alerts">Alertas TPMS</string>
     <string name="channel_alerts_desc">Alarmas críticas de presión y temperatura de neumáticos</string>
     <string name="notif_alert_title">⚠️ ¡Alerta TPMS!</string>
+    <string name="notif_notice_title">ℹ️ Aviso TPMS</string>
     <string name="notif_monitoring_title">Monitorización TPMS activa</string>
     <string name="notif_monitoring_text">Monitorizando la presión de los neumáticos en segundo plano…</string>
     <string name="notif_snooze_action">Silenciar 10 min</string>
@@ -237,7 +238,19 @@
     <string name="alarm_slow_leak_bar">¡%1$s fuga lenta! %2$.2f bar</string>
     <string name="alarm_slow_leak_psi">¡%1$s fuga lenta! %2$.1f PSI</string>
     <string name="alarm_low_battery">Batería baja en el sensor %1$s</string>
-    <string name="alarm_offline">Sensor %1$s sin conexión — sin señal durante %2$ds</string>
+    <string name="alarm_offline">Sensor %1$s sin conexión — sin señal durante %2$s</string>
+    <string name="silence_minutes">%1$d min</string>
+    <string name="silence_hours">%1$d h %2$02d min</string>
+
+    <!-- Silent-sensor settings -->
+    <string name="section_silent_sensor">📡  Aviso de sensor mudo</string>
+    <string name="silent_sensor_threshold">Tiempo sin datos antes de avisar</string>
+    <string name="silent_sensor_threshold_desc">Minutos sin recibir datos de un sensor antes de avisar. Un coche aparcado puede estar legítimamente mucho tiempo en silencio, así que conviene ser generoso. 0 desactiva el aviso.</string>
+    <string name="silent_sensor_minutes">%1$d min</string>
+    <string name="silent_sensor_disabled">Desactivado</string>
+    <string name="silent_sensor_sound">Sonido + alarma a pantalla completa</string>
+    <string name="silent_sensor_sound_desc">Desactivado, un sensor mudo solo se muestra en la tarjeta del neumático y como notificación discreta. Un neumático perdiendo presión siempre avisa con normalidad.</string>
+    <string name="silent_sensor_note">Un sensor mudo suele significar pila gastada, sensor fuera de alcance o un problema del receptor, no un neumático perdiendo presión. Por eso se mantiene separado de las alarmas de presión.</string>
 
     <!-- MainActivity toasts -->
     <string name="toast_usb_permission_denied">Permiso USB denegado. No se pueden leer los datos TPMS.</string>
