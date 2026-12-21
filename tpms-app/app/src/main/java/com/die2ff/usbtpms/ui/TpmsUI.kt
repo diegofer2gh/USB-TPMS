@@ -2,7 +2,7 @@ package com.die2ff.usbtpms.ui
 
 import androidx.compose.animation.animateColor
 import androidx.compose.animation.core.*
-import androidx.compose.foundation.Image
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
@@ -18,13 +18,10 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.Paint
 import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
 import androidx.compose.ui.graphics.toArgb
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -41,10 +38,13 @@ import com.die2ff.usbtpms.TpmsState
 import com.die2ff.usbtpms.i18n.TireNames
 import com.die2ff.usbtpms.i18n.tireLabel
 
-private val Surface0    = Color(0xFF0B0D14)
-private val Surface1    = Color(0xFF161A24)
-private val Surface2    = Color(0xFF1E2330)
-private val Accent      = Color(0xFF4A90FF)
+// Dashboard palette, taken from the reference layout: flat near-black background,
+// teal-tinted cards with a luminous blue border, no elevation or shadows.
+private val DashBg      = Color(0xFF1C1D22)
+private val CardFill    = Color(0xFF1A2833)
+private val CardBorder  = Color(0xFF3E667F)
+private val ChipBg      = Color(0xFF25262A)
+private val Accent      = Color(0xFF27A5EF)  // wheels / highlights (reference blue)
 private val AccentGreen = Color(0xFF00E676)
 
 /**
@@ -68,6 +68,7 @@ fun TpmsDashboard(
     val isConnected     by TpmsManager.isConnected.collectAsState()
     val activeAlarms    by TpmsManager.activeAlarms.collectAsState()
     val spareEnabled    by TpmsManager.spareEnabled.collectAsState()
+    val offlineMinutes  by TpmsManager.offlineAlarmMinutes.collectAsState()
     var snoozeTireName by remember { mutableStateOf<String?>(null) }
 
     var currentTime by remember { mutableStateOf(System.currentTimeMillis()) }
@@ -83,7 +84,7 @@ fun TpmsDashboard(
 
     Box(
         modifier = Modifier.fillMaxSize()
-            .background(Brush.radialGradient(listOf(Surface1, Surface0), radius = 1400f))
+            .background(DashBg)
             .windowInsetsPadding(WindowInsets.safeDrawing)
             .padding(horizontal = 12.dp, vertical = 8.dp)
     ) {
@@ -100,7 +101,7 @@ fun TpmsDashboard(
             }
             Column(modifier = contentModifier, horizontalAlignment = Alignment.CenterHorizontally) {
             Row(verticalAlignment = Alignment.CenterVertically,
-                modifier = Modifier.fillMaxWidth().padding(top = 4.dp, bottom = 8.dp)) {
+                modifier = Modifier.fillMaxWidth().padding(top = 4.dp, bottom = 10.dp)) {
                 Text(text = stringResource(R.string.dashboard_title),
                     color = Color.White, fontSize = 24.sp, fontWeight = FontWeight.ExtraBold,
                     letterSpacing = 0.5.sp, modifier = Modifier.weight(1f))
@@ -108,27 +109,26 @@ fun TpmsDashboard(
                 val pillText  = stringResource(if (isConnected) R.string.usb_connected else R.string.usb_waiting)
                 val pillT = rememberInfiniteTransition(label = "pill")
                 val pillAlpha by pillT.animateFloat(
-                    initialValue = if (isConnected) 0.25f else 0.15f,
-                    targetValue  = if (isConnected) 0.25f else 0.40f,
+                    initialValue = if (isConnected) 0.14f else 0.10f,
+                    targetValue  = if (isConnected) 0.14f else 0.26f,
                     animationSpec = infiniteRepeatable(tween(900), RepeatMode.Reverse), label = "pa")
                 Surface(shape = RoundedCornerShape(20.dp), color = pillColor.copy(alpha = pillAlpha),
-                    border = androidx.compose.foundation.BorderStroke(1.dp, pillColor)) {
+                    border = androidx.compose.foundation.BorderStroke(1.dp, pillColor.copy(alpha = 0.75f))) {
                     Text(pillText, color = pillColor, fontSize = 14.sp, fontWeight = FontWeight.Bold,
                         modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp))
                 }
             }
             Box(modifier = if (isCompact) Modifier.fillMaxWidth().height(340.dp)
                            else Modifier.weight(1f).fillMaxWidth()) {
-                Image(painter = painterResource(id = R.drawable.car_outline),
-                    contentDescription = "Car outline",
-                    modifier = Modifier.width(120.dp).fillMaxHeight(0.85f).align(Alignment.Center),
-                    colorFilter = ColorFilter.tint(Accent.copy(alpha = 0.45f)))
+                // Car silhouette with the four wheels tinted from the live tyre state.
+                CarDiagram(state = state, currentTime = currentTime, offlineMinutes = offlineMinutes,
+                    modifier = Modifier.width(124.dp).fillMaxHeight(0.86f).align(Alignment.Center))
                 Row(modifier = Modifier.fillMaxSize(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     Column(modifier = Modifier.weight(1f).fillMaxHeight(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         TireCard(TireNames.FRONT_LEFT,  state.frontLeft,  useBar, lowPressurePsi, highPressurePsi, highTempC, isVehicleMoving, currentTime, activeAlarms[TireNames.FRONT_LEFT],  { if (it) snoozeTireName = TireNames.FRONT_LEFT  }, Modifier.weight(1f).fillMaxWidth())
                         TireCard(TireNames.REAR_LEFT,   state.rearLeft,   useBar, lowPressurePsi, highPressurePsi, highTempC, isVehicleMoving, currentTime, activeAlarms[TireNames.REAR_LEFT],   { if (it) snoozeTireName = TireNames.REAR_LEFT   }, Modifier.weight(1f).fillMaxWidth())
                     }
-                    Spacer(modifier = Modifier.width(124.dp))
+                    Spacer(modifier = Modifier.width(128.dp))
                     Column(modifier = Modifier.weight(1f).fillMaxHeight(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         TireCard(TireNames.FRONT_RIGHT, state.frontRight, useBar, lowPressurePsi, highPressurePsi, highTempC, isVehicleMoving, currentTime, activeAlarms[TireNames.FRONT_RIGHT], { if (it) snoozeTireName = TireNames.FRONT_RIGHT }, Modifier.weight(1f).fillMaxWidth())
                         TireCard(TireNames.REAR_RIGHT,  state.rearRight,  useBar, lowPressurePsi, highPressurePsi, highTempC, isVehicleMoving, currentTime, activeAlarms[TireNames.REAR_RIGHT],  { if (it) snoozeTireName = TireNames.REAR_RIGHT  }, Modifier.weight(1f).fillMaxWidth())
@@ -146,19 +146,25 @@ fun TpmsDashboard(
                         modifier = Modifier.fillMaxWidth(0.72f).height(128.dp))
                 }
             }
-            Row(modifier = Modifier.fillMaxWidth().padding(top = 8.dp, bottom = 4.dp),
+            Row(modifier = Modifier.fillMaxWidth().padding(top = 10.dp, bottom = 4.dp),
                 horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                Button(onClick = onPairingClick, colors = ButtonDefaults.buttonColors(containerColor = Surface2),
-                    shape = RoundedCornerShape(12.dp), modifier = Modifier.height(56.dp).weight(1f)) {
-                    Text(stringResource(R.string.action_id_study), color = Color.White, fontSize = 17.sp, fontWeight = FontWeight.SemiBold)
+                Button(onClick = onPairingClick, colors = ButtonDefaults.buttonColors(containerColor = ChipBg),
+                    shape = RoundedCornerShape(24.dp),
+                    border = androidx.compose.foundation.BorderStroke(1.dp, CardBorder.copy(alpha = 0.5f)),
+                    modifier = Modifier.height(52.dp).weight(1f)) {
+                    Text(stringResource(R.string.action_id_study), color = Color.White, fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
                 }
-                Button(onClick = onSettingsClick, colors = ButtonDefaults.buttonColors(containerColor = Surface2),
-                    shape = RoundedCornerShape(12.dp), modifier = Modifier.height(56.dp).weight(1f)) {
-                    Text(stringResource(R.string.action_settings), color = Color.White, fontSize = 17.sp, fontWeight = FontWeight.SemiBold)
+                Button(onClick = onSettingsClick, colors = ButtonDefaults.buttonColors(containerColor = ChipBg),
+                    shape = RoundedCornerShape(24.dp),
+                    border = androidx.compose.foundation.BorderStroke(1.dp, CardBorder.copy(alpha = 0.5f)),
+                    modifier = Modifier.height(52.dp).weight(1f)) {
+                    Text(stringResource(R.string.action_settings), color = Color.White, fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
                 }
-                Button(onClick = onLogClick, colors = ButtonDefaults.buttonColors(containerColor = Surface2),
-                    shape = RoundedCornerShape(12.dp), modifier = Modifier.height(56.dp).weight(0.7f)) {
-                    Text(stringResource(R.string.action_log), color = Color.White, fontSize = 17.sp, fontWeight = FontWeight.SemiBold)
+                Button(onClick = onLogClick, colors = ButtonDefaults.buttonColors(containerColor = ChipBg),
+                    shape = RoundedCornerShape(24.dp),
+                    border = androidx.compose.foundation.BorderStroke(1.dp, CardBorder.copy(alpha = 0.5f)),
+                    modifier = Modifier.height(52.dp).weight(0.7f)) {
+                    Text(stringResource(R.string.action_log), color = Color.White, fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
                 }
             }
             }
@@ -167,12 +173,118 @@ fun TpmsDashboard(
     snoozeTireName?.let { SnoozeBottomSheet(tireName = it, onDismiss = { snoozeTireName = null }) }
 }
 
+/**
+ * Colour of a wheel in the car diagram, following the dashboard rules:
+ *  - green: the sensor is reporting normally;
+ *  - orange: no data is being received (or the sensor battery is low);
+ *  - red: there is a pressure / leak / temperature problem.
+ */
+fun wheelStateColor(
+    data: TireData?,
+    alarmKey: String?,
+    newDataMs: Long,
+    offlineMinutes: Int
+): Color {
+    if (data == null) return Color(0xFFFF9800)
+    val pressureProblem = alarmKey != null && (
+        alarmKey.endsWith(":Low") || alarmKey.endsWith(":High") ||
+        alarmKey.endsWith(":FastLeak") || alarmKey.endsWith(":SlowLeak") ||
+        alarmKey.endsWith(":Temp")
+    )
+    if (pressureProblem) return Color(0xFFFF3B30)
+    if (data.isLowBattery) return Color(0xFFFF9800)
+    val limitMs = if (offlineMinutes > 0) offlineMinutes * 60_000L else Long.MAX_VALUE
+    if (newDataMs - data.lastHeardMs > limitMs) return Color(0xFFFF9800)
+    return AccentGreen
+}
+
+/** Car silhouette with its four wheels painted from the live tyre state. */
+@Composable
+fun CarDiagram(
+    state: TpmsState,
+    currentTime: Long,
+    offlineMinutes: Int,
+    modifier: Modifier = Modifier
+) {
+    val activeAlarms = TpmsManager.activeAlarms.collectAsState().value
+    val flColor = wheelStateColor(state.frontLeft,  activeAlarms[TireNames.FRONT_LEFT],  currentTime, offlineMinutes)
+    val frColor = wheelStateColor(state.frontRight, activeAlarms[TireNames.FRONT_RIGHT], currentTime, offlineMinutes)
+    val rlColor = wheelStateColor(state.rearLeft,   activeAlarms[TireNames.REAR_LEFT],   currentTime, offlineMinutes)
+    val rrColor = wheelStateColor(state.rearRight,  activeAlarms[TireNames.REAR_RIGHT],  currentTime, offlineMinutes)
+    val bodyColor = Color(0xFF2A2D35)
+    val outline   = Color(0xFF454A57)
+
+    Canvas(modifier = modifier) {
+        val w = size.width
+        val h = size.height
+        fun x(f: Float) = w * f
+        fun y(f: Float) = h * f
+        val bodyStroke = (w * 0.035f).coerceAtLeast(2f)
+
+        // Body
+        val body = androidx.compose.ui.graphics.Path().apply {
+            moveTo(x(0.22f), y(0.20f))
+            cubicTo(x(0.22f), y(0.10f), x(0.36f), y(0.05f), x(0.5f), y(0.05f))
+            cubicTo(x(0.64f), y(0.05f), x(0.78f), y(0.10f), x(0.78f), y(0.20f))
+            lineTo(x(0.78f), y(0.80f))
+            cubicTo(x(0.78f), y(0.90f), x(0.64f), y(0.95f), x(0.5f), y(0.95f))
+            cubicTo(x(0.36f), y(0.95f), x(0.22f), y(0.90f), x(0.22f), y(0.80f))
+            close()
+        }
+        drawPath(body, color = bodyColor)
+        drawPath(body, color = outline, style = androidx.compose.ui.graphics.drawscope.Stroke(bodyStroke))
+
+        // Windscreen and rear window
+        val wind = androidx.compose.ui.graphics.Path().apply {
+            moveTo(x(0.32f), y(0.33f))
+            quadraticBezierTo(x(0.5f), y(0.27f), x(0.68f), y(0.33f))
+            lineTo(x(0.62f), y(0.44f))
+            quadraticBezierTo(x(0.5f), y(0.46f), x(0.38f), y(0.44f))
+            close()
+        }
+        drawPath(wind, color = Color(0xFF333845))
+        val rear = androidx.compose.ui.graphics.Path().apply {
+            moveTo(x(0.32f), y(0.68f))
+            quadraticBezierTo(x(0.5f), y(0.64f), x(0.68f), y(0.68f))
+            lineTo(x(0.62f), y(0.78f))
+            quadraticBezierTo(x(0.5f), y(0.80f), x(0.38f), y(0.78f))
+            close()
+        }
+        drawPath(rear, color = Color(0xFF333845))
+
+        // Wheels: thick rounded bars sticking out of the body, coloured by state.
+        val wheelW = w * 0.13f
+        val wheelH = h * 0.13f
+        val wheelCorner = androidx.compose.ui.geometry.CornerRadius(wheelW * 0.35f, wheelH * 0.35f)
+        val innerCorner = androidx.compose.ui.geometry.CornerRadius(wheelW * 0.2f, wheelH * 0.2f)
+        fun wheel(cx: Float, cy: Float, color: Color) {
+            drawRoundRect(
+                color = color,
+                topLeft = androidx.compose.ui.geometry.Offset(x(cx) - wheelW * 0.5f, y(cy) - wheelH * 0.5f),
+                size = androidx.compose.ui.geometry.Size(wheelW, wheelH),
+                cornerRadius = wheelCorner
+            )
+            // subtle inner dark line so the wheel reads as a tyre
+            drawRoundRect(
+                color = Color(0x33000000),
+                topLeft = androidx.compose.ui.geometry.Offset(x(cx) - wheelW * 0.5f, y(cy) - wheelH * 0.1667f),
+                size = androidx.compose.ui.geometry.Size(wheelW, wheelH * 0.3333f),
+                cornerRadius = innerCorner
+            )
+        }
+        wheel(0.15f, 0.28f, flColor)
+        wheel(0.85f, 0.28f, frColor)
+        wheel(0.15f, 0.72f, rlColor)
+        wheel(0.85f, 0.72f, rrColor)
+    }
+}
+
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun SnoozeBottomSheet(tireName: String, onDismiss: () -> Unit) {
     val sheetState = rememberModalBottomSheetState()
     val label = tireLabel(tireName)
-    ModalBottomSheet(onDismissRequest = onDismiss, sheetState = sheetState, containerColor = Surface2,
+    ModalBottomSheet(onDismissRequest = onDismiss, sheetState = sheetState, containerColor = ChipBg,
         dragHandle = { Box(Modifier.padding(vertical = 8.dp).width(40.dp).height(4.dp).background(Color(0x55FFFFFF), RoundedCornerShape(2.dp))) }
     ) {
         Column(modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp).padding(bottom = 28.dp),
@@ -282,18 +394,27 @@ fun TireCard(
     val breathAlpha by inf.animateFloat(
         initialValue = 0.3f, targetValue = 0.7f,
         animationSpec = infiniteRepeatable(tween(1200, easing = FastOutSlowInEasing), RepeatMode.Reverse), label = "br")
-    val cardBg      = if (isAlert) pulseBg else Surface1
-    val borderColor = when { isAlert -> pulseGlow; isStale -> Color(0x33FF8C00); else -> Color(0x22FFFFFF) }
+    val cardBg = when {
+        isAlert && !isSilentNotice -> pulseBg
+        isAlert                     -> Color(0xFF2E2413)   // quiet amber notice
+        else                        -> CardFill
+    }
+    val borderColor = when {
+        isAlert && !isSilentNotice -> pulseGlow
+        isAlert                     -> Color(0xFFFFB300)
+        isStale                     -> Color(0x99FF9800)
+        else                        -> CardBorder
+    }
     val pressColor  = when {
-        isAlert && (isSnoozed || isSilentNotice) -> Color(0xFFFFD600)
-        isAlert                                  -> Color(0xFFFF5555)
+        isAlert && (isSnoozed || isSilentNotice) -> Color(0xFFFFC44D)
+        isAlert                                  -> Color(0xFFFF6B6B)
         else                                     -> Color.White
     }
     val glowMod = if (isAlert && !isSnoozed && !isSilentNotice) modifier.coloredShadow(pulseGlow) else modifier
     Card(modifier = glowMod, colors = CardDefaults.cardColors(containerColor = cardBg),
-        shape = RoundedCornerShape(16.dp),
+        shape = RoundedCornerShape(14.dp),
         border = androidx.compose.foundation.BorderStroke(1.5.dp, borderColor),
-        elevation = CardDefaults.cardElevation(defaultElevation = if (isAlert) 14.dp else 6.dp),
+        elevation = CardDefaults.cardElevation(defaultElevation = 0.dp),
         onClick = { onClick(isAlert) }
     ) {
         BoxWithConstraints(modifier = Modifier.fillMaxSize().padding(horizontal = 10.dp, vertical = 8.dp)) {
