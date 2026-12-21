@@ -25,6 +25,7 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.die2ff.usbtpms.R
@@ -84,6 +85,7 @@ fun SettingsUI(onBack: () -> Unit, onLogClick: () -> Unit = {}) {
     var thresholdsExpanded by remember { mutableStateOf(true) }
     var updatesExpanded by remember { mutableStateOf(true) }
     var spareExpanded by remember { mutableStateOf(true) }
+    var silentSensorExpanded by remember { mutableStateOf(true) }
     var diagnosticsExpanded by remember { mutableStateOf(true) }
 
     val displaySection: @Composable ColumnScope.() -> Unit = {
@@ -177,6 +179,48 @@ fun SettingsUI(onBack: () -> Unit, onLogClick: () -> Unit = {}) {
         }
     }
 
+    val silentSensorSection: @Composable ColumnScope.() -> Unit = {
+        SettingsSectionHeader(stringResource(R.string.section_silent_sensor), silentSensorExpanded) { silentSensorExpanded = !silentSensorExpanded }
+        if (silentSensorExpanded) {
+            val offlineMinutes by TpmsManager.offlineAlarmMinutes.collectAsState()
+            val offlineSound   by TpmsManager.offlineAlarmSound.collectAsState()
+            Column(
+                modifier = Modifier.fillMaxWidth().background(Surface1, RoundedCornerShape(12.dp)).padding(12.dp),
+                verticalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                Text(stringResource(R.string.silent_sensor_threshold), color = Color(0xFF9999AA), fontSize = 16.sp)
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    HoldButton("−") {
+                        TpmsManager.setOfflineAlarmMinutes((offlineMinutes - 5).coerceAtLeast(0))
+                    }
+                    Text(
+                        text = if (offlineMinutes == 0) stringResource(R.string.silent_sensor_disabled)
+                               else stringResource(R.string.silent_sensor_minutes, offlineMinutes),
+                        color = Color.White, fontSize = 22.sp, fontWeight = FontWeight.Bold,
+                        textAlign = TextAlign.Center,
+                        modifier = Modifier.weight(1f)
+                    )
+                    HoldButton("+") {
+                        TpmsManager.setOfflineAlarmMinutes((offlineMinutes + 5).coerceAtMost(TpmsManager.MAX_OFFLINE_MINUTES))
+                    }
+                }
+                Text(stringResource(R.string.silent_sensor_threshold_desc), color = Color(0xFF9999AA), fontSize = 13.sp)
+
+                HorizontalDivider(color = Color(0x11FFFFFF))
+
+                Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(stringResource(R.string.silent_sensor_sound), color = Color.White, fontSize = 17.sp, fontWeight = FontWeight.Medium)
+                        Text(stringResource(R.string.silent_sensor_sound_desc), color = Color(0xFF9999AA), fontSize = 13.sp)
+                    }
+                    Switch(checked = offlineSound, onCheckedChange = { TpmsManager.setOfflineAlarmSound(it) },
+                        colors = SwitchDefaults.colors(checkedThumbColor = AccentGreen, checkedTrackColor = AccentGreen.copy(alpha = 0.4f)))
+                }
+                Text(stringResource(R.string.silent_sensor_note), color = Color(0xFF7788AA), fontSize = 13.sp)
+            }
+        }
+    }
+
     val updatesSection: @Composable ColumnScope.() -> Unit = {
         SettingsSectionHeader(stringResource(R.string.section_updates), updatesExpanded) { updatesExpanded = !updatesExpanded }
         if (updatesExpanded) {
@@ -234,6 +278,8 @@ fun SettingsUI(onBack: () -> Unit, onLogClick: () -> Unit = {}) {
                     TpmsManager.setHighPressurePsi(45f)
                     TpmsManager.setLowPressurePsi(28f)
                     TpmsManager.setHighTempC(65)
+                    TpmsManager.setOfflineAlarmMinutes(TpmsManager.DEFAULT_OFFLINE_MINUTES)
+                    TpmsManager.setOfflineAlarmSound(false)
                     TpmsManager.setAlarmSoundUri(null)
                     TpmsManager.resetCalibration()
                 },
@@ -267,6 +313,7 @@ fun SettingsUI(onBack: () -> Unit, onLogClick: () -> Unit = {}) {
                 soundSection()
                 calibrationSection()
                 spareSection()
+                silentSensorSection()
                 diagnosticsSection()
                 thresholdsSection()
                 updatesSection()
@@ -290,6 +337,7 @@ fun SettingsUI(onBack: () -> Unit, onLogClick: () -> Unit = {}) {
                     soundSection()
                     calibrationSection()
                     spareSection()
+                    silentSensorSection()
                     diagnosticsSection()
                     updatesSection()
                 }

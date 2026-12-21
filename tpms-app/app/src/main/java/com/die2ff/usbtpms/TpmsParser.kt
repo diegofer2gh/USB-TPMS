@@ -20,7 +20,13 @@ data class TireData(
      * cached state, so [lastUpdatedMs] is always ~now; this timestamp only advances when
      * the sensor actually sends something (no-signal bit clear, or values changed).
      */
-    val lastReportMs: Long = System.currentTimeMillis()
+    val lastReportMs: Long = System.currentTimeMillis(),
+    /**
+     * When the receiver last heard this sensor awake (no-signal bit clear), even if the
+     * values did not change. This is what the "silent sensor" alert uses: a parked car
+     * legitimately repeats identical readings for hours.
+     */
+    val lastHeardMs: Long = System.currentTimeMillis()
 )
 
 data class TpmsState(
@@ -125,6 +131,10 @@ class TpmsParser {
                     previous.status != status
                 val lastReportMs = if (!noSignal && hasFreshValues) now
                                    else previous?.lastReportMs ?: now
+                // "Heard" advances whenever the sensor is awake, even if the readings are the
+                // same as before (a parked car). This is what the silent-sensor alert uses.
+                val lastHeardMs = if (!noSignal) now
+                                  else previous?.lastHeardMs ?: now
 
                 val tireData = TireData(
                     position = position,
@@ -134,7 +144,8 @@ class TpmsParser {
                     status = status,
                     lastUpdatedMs = now,
                     noSignal = noSignal,
-                    lastReportMs = lastReportMs
+                    lastReportMs = lastReportMs,
+                    lastHeardMs = lastHeardMs
                 )
 
                 val sensorName = com.die2ff.usbtpms.i18n.TireNames.forPosition(position)

@@ -164,4 +164,39 @@ class TpmsProtocolTest {
         assertTrue(second.noSignal)
         assertEquals(first.lastReportMs, second.lastReportMs)
     }
+
+    @Test
+    fun `repeated identical readings still refresh lastHeardMs`() {
+        val parser = TpmsParser()
+        parser.processBytes(frame(0x55, 0xAA, 0x08, 0x00, 0x47, 0x47, 0x00))
+        val first = parser.tpmsState.value.frontLeft!!
+        Thread.sleep(15)
+        // A parked car repeats the very same values: lastReportMs stays frozen, but the
+        // receiver did hear the sensor, so lastHeardMs must advance.
+        parser.processBytes(frame(0x55, 0xAA, 0x08, 0x00, 0x47, 0x47, 0x00))
+        val second = parser.tpmsState.value.frontLeft!!
+        assertEquals(first.lastReportMs, second.lastReportMs)
+        assertTrue(second.lastHeardMs > first.lastHeardMs)
+    }
+
+    @Test
+    fun `no-signal flag keeps lastHeardMs frozen`() {
+        val parser = TpmsParser()
+        parser.processBytes(frame(0x55, 0xAA, 0x08, 0x00, 0x47, 0x47, 0x00))
+        val first = parser.tpmsState.value.frontLeft!!
+        Thread.sleep(15)
+        parser.processBytes(frame(0x55, 0xAA, 0x08, 0x00, 0x47, 0x47, 0x20))
+        val second = parser.tpmsState.value.frontLeft!!
+        assertEquals(first.lastHeardMs, second.lastHeardMs)
+    }
+
+    @Test
+    fun `silent sensor alert is disabled by default and generous`() {
+        // The default threshold must never be a couple of minutes: a parked sensor is silent
+        // for long periods by design.
+        assertTrue(TpmsManager.DEFAULT_OFFLINE_MINUTES >= 10)
+        assertTrue(TpmsManager.MAX_OFFLINE_MINUTES >= TpmsManager.DEFAULT_OFFLINE_MINUTES)
+        // By default a silent sensor is informational (no sound / no full-screen overlay).
+        assertFalse(TpmsManager.offlineAlarmSound.value)
+    }
 }
