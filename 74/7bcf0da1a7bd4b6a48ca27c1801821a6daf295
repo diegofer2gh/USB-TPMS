@@ -1,0 +1,55 @@
+README.md
+  s_3a3ddd7e3a45a3::t_39d78066ec2912 34
+changelog.md
+  s_0f48c91241f4da::t_f60eae8799da28 1-14
+tpms-app/app/build.gradle.kts
+  s_3a3ddd7e3a45a3::t_d05d00ddb412a6 22-23
+tpms-app/app/src/main/java/com/die2ff/usbtpms/TpmsParser.kt
+  s_3a3ddd7e3a45a3::t_4cb0f542825114 23-29,134-137,147-148
+tpms-app/app/src/main/java/com/die2ff/usbtpms/TpmsService.kt
+  s_3a3ddd7e3a45a3::t_4f17d0249998e9 39-40,60-61,357,379-385,455-457,469-472,552-555,558-560,562,567-571,585,602-614,658-670,675-677,922,924-926,938,944,946-954,987,989
+tpms-app/app/src/main/java/com/die2ff/usbtpms/log/TpmsLog.kt
+  s_3a3ddd7e3a45a3::t_d6b08ed329a769 213,221,225
+tpms-app/app/src/main/java/com/die2ff/usbtpms/ui/SettingsUI.kt
+  s_3a3ddd7e3a45a3::t_baab89c053e433 28,88,182-223,281-282,316,340
+tpms-app/app/src/main/java/com/die2ff/usbtpms/ui/TpmsUI.kt
+  s_3a3ddd7e3a45a3::t_6fcd289a124455 31,76-77,79,146,257-258,260-262,269-271,275-276,279-280,287-292,299-311,328-331,335-340,342-343,348-349,353,361-365,372-464
+tpms-app/app/src/main/res/values-es-rES/strings.xml
+  s_64f88586e91fa2::t_32355794b37613 225,241-253
+tpms-app/app/src/main/res/values/strings.xml
+  s_64f88586e91fa2::t_a9f0ebf72a6903 224,240-252
+tpms-app/app/src/test/java/com/die2ff/usbtpms/TpmsProtocolTest.kt
+  s_3a3ddd7e3a45a3::t_64a1c9ce8632a5 167-201
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.6",
+  "base_commit_sha": "747bcf0da1a7bd4b6a48ca27c1801821a6daf295",
+  "prompts": {},
+  "sessions": {
+    "s_0f48c91241f4da": {
+      "agent_id": {
+        "tool": "opencode",
+        "id": "ses_d67b785ceffeztUgSqPpeSj1SO",
+        "model": "inditex/KAIA/deepseek-v4.1-flash"
+      },
+      "human_author": "Diego Fernandez Fernandez <diegoff@tempe.es>"
+    },
+    "s_3a3ddd7e3a45a3": {
+      "agent_id": {
+        "tool": "opencode",
+        "id": "ses_d6839de7bfferoJDeE4w3mk9Pa",
+        "model": "inditex/KAIA/deepseek-v4.1-flash"
+      },
+      "human_author": "Diego Fernandez Fernandez <diegoff@tempe.es>"
+    },
+    "s_64f88586e91fa2": {
+      "agent_id": {
+        "tool": "opencode",
+        "id": "ses_d68476ac4ffeSrDODydD3G9OL7",
+        "model": "inditex/KAIA/deepseek-v4.1-flash"
+      },
+      "human_author": "Diego Fernandez Fernandez <diegoff@tempe.es>"
+    }
+  }
+}
