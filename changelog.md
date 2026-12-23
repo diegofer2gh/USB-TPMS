@@ -1,3 +1,18 @@
+# Changelog - v1.21 Real data vs. cache, receiver wipe and moving sensors (2026-12-23)
+
+* **The receiver sends no timestamps:** it just replays its in-memory state every 2 s. The app used to treat "a frame arrived" as "the sensor just measured", so a removed sensor (or the not-yet-fitted spare) kept showing a pressure and a self-renewing "last reading". `TireData` now exposes `lastChangeMs` (when the values actually changed while listening, `null` if only the cache has been seen), `cached`, `firstSeenMs` and `measurementAgeMs()`. The very first frame after connecting is marked as cache; a non-existent sensor stays "Cached" forever, which is exactly how it is told apart from a live one. See issue #7.
+* **Tyre card tells the truth:** status `⟳ Cached` and "Last reading: receiver cache (no new measurement)" instead of an invented time; the diagnostic dot shows "Cached data" in amber. Car colours, stale grey-out and the silent-sensor alert now use the proven measurement age, not the re-broadcast.
+* **Parser reset on every USB connect**, so no timestamp or "verified" flag leaks from a previous session.
+* **Erase the receiver's memory:** Settings → Diagnostics → *Erase USB receiver data* sends the hardware reset (`55 AA 06 58 55`), wiping all paired sensors and cached readings, and resets the parser and local IDs. Confirmation required.
+* **Remove a single sensor (safe for testing pairing):** each position card in Settings → Pair sensor has a **🗑 Remove sensor** action. It writes a zero ID to that position only (`55 AA 0A 05 <pos> 00000000`), forgets its ID and cached reading, and leaves the other tyres paired. The protocol has no documented per-sensor erase command — the only wipe the receiver knows is the global reset — so a zero ID is the per-position equivalent. Handy to delete one sensor, re-pair it and check that pairing works without risking the rest.
+* **Move sensors (recovered from the original app):** Settings → *Move sensors* implements the *exchange tyres* command (`55 AA 07 03 <pos1> <pos2>`) that existed in the upstream app and was never ported. After rotating the wheels, the receiver re-assigns the two stored sensor IDs; nothing has to be removed or re-paired. Local IDs and readings are swapped too.
+* **Standard Android navigation:** the three bottom buttons are gone; a **gear icon** in the dashboard header opens Settings, and Settings links to **Pair sensor**, **Move sensors** and the **diagnostic log**.
+* **Renamed:** "ID Study" is now **Pair sensor** (ES: *Emparejar sensor*).
+* **Diagnostics:** the report shows `cached=` and `lastMeasured=` (or `never`) per tyre instead of a `lastHeard` that always said "now".
+* Version 1.21 (21). New unit tests: cache vs. real measurement, parser reset, exchange frame and in-memory reading swap.
+
+---
+
 # Changelog - v1.20 Pairing screen uses the live car diagram (2026-12-21)
 
 * **Pairing screen car diagram:** the pairing wizard now draws the same `CarDiagram` as the dashboard instead of a static outline plus dots. The wheel of the position being paired pulses in the accent blue and turns green once pairing succeeds, and the wheel colours of the other positions reflect their live state. When the spare tyre is enabled, its fifth wheel is shown too.

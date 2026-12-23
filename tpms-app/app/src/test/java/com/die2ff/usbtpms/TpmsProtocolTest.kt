@@ -3,6 +3,7 @@ package com.die2ff.usbtpms
 import com.die2ff.usbtpms.i18n.TireNames
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -99,27 +100,109 @@ class TpmsProtocolTest {
     }
 
     @Test
-    fun `repeated cached frame does not refresh lastReportMs`() {
+    fun `first frame is cached and never counts as a measurement`() {
+        val parser = TpmsParser()
+        parser.processBytes(frame(0x55, 0xAA, 0x08, 0x00, 0x47, 0x47, 0x00))
+        val first = parser.tpmsState.value.frontLeft!!
+        // The first frame after connecting is whatever the receiver had in memory: it may
+        // come from a sensor that was removed months ago, so it proves nothing.
+        assertTrue(first.cached)
+        assertNull(first.lastChangeMs)
+    }
+
+    @Test
+    fun `repeated cached frame never becomes fresh`() {
         val parser = TpmsParser()
         parser.processBytes(frame(0x55, 0xAA, 0x08, 0x00, 0x47, 0x47, 0x00))
         val first = parser.tpmsState.value.frontLeft!!
         Thread.sleep(15)
-        // Same cached values re-broadcast: lastUpdatedMs moves, lastReportMs must not.
-        parser.processBytes(frame(0x55, 0xAA, 0x08, 0x00, 0x47, 0x47, 0x00))
+        // Same cached values re-broadcast forever: lastUpdatedMs moves, but the reading is
+        // still unverified cache, exactly like a sensor that no longer exists.
+        repeat(3) { parser.processBytes(frame(0x55, 0xAA, 0x08, 0x00, 0x47, 0x47, 0x00)) }
         val second = parser.tpmsState.value.frontLeft!!
         assertTrue(second.lastUpdatedMs > first.lastUpdatedMs)
-        assertEquals(first.lastReportMs, second.lastReportMs)
+        assertTrue(second.cached)
+        assertNull(second.lastChangeMs)
+        assertTrue(second.measurementAgeMs(second.firstSeenMs + 60_000) >= 60_000)
     }
 
     @Test
-    fun `changed values refresh lastReportMs`() {
+    fun `changed values prove the sensor is alive`() {
         val parser = TpmsParser()
         parser.processBytes(frame(0x55, 0xAA, 0x08, 0x00, 0x47, 0x47, 0x00))
         val first = parser.tpmsState.value.frontLeft!!
         Thread.sleep(15)
         parser.processBytes(frame(0x55, 0xAA, 0x08, 0x00, 0x4A, 0x47, 0x00))
         val second = parser.tpmsState.value.frontLeft!!
-        assertTrue(second.lastReportMs > first.lastReportMs)
+        assertFalse(second.cached)
+        assertTrue(second.lastChangeMs != null && second.lastChangeMs!! > first.firstSeenMs)
+        assertTrue(second.measurementAgeMs(second.lastChangeMs!!) == 0L)
+    }
+
+    @Test
+    fun `parser reset forgets every tyre`() {
+        val parser = TpmsParser()
+        parser.processBytes(frame(0x55, 0xAA, 0x08, 0x00, 0x47, 0x47, 0x00))
+        parser.processBytes(frame(0x55, 0xAA, 0x08, 0x05, 0x49, 0x53, 0x00))
+        parser.reset()
+        val state = parser.tpmsState.value
+        assertNull(state.frontLeft)
+        assertNull(state.spare)
+    }
+
+    @Test
+    fun `clearing one sensor leaves the others paired`() {
+        // The zero ID is what tells the receiver "no sensor at this position".
+        val frame = TpmsManager.buildWriteSensorIdFrame(0x01, TpmsManager.ZERO_SENSOR_ID)
+        assertEquals(10, frame.size)
+        assertEquals(0x01.toByte(), frame[4])
+        for (i in 5..8) assertEquals(0x00.toByte(), frame[i])
+        var expected = 0
+        for (i in 0 until frame.size - 1) expected = expected xor (frame[i].toInt() and 0xFF)
+        assertEquals(expected.toByte(), frame[9])
+    }
+
+    @Test
+    fun `clearing a position forgets only that tyre`() {
+        val parser = TpmsParser()
+        parser.processBytes(frame(0x55, 0xAA, 0x08, 0x00, 0x47, 0x47, 0x00))
+        parser.processBytes(frame(0x55, 0xAA, 0x08, 0x01, 0x49, 0x3F, 0x00))
+        parser.processBytes(frame(0x55, 0xAA, 0x08, 0x05, 0x49, 0x53, 0x00))
+        parser.clearPosition(0x00)
+        val state = parser.tpmsState.value
+        assertNull(state.frontLeft)
+        assertNotNull(state.frontRight)
+        assertNotNull(state.spare)
+    }
+
+    @Test
+    fun `exchange tyres frame has the expected layout and checksum`() {
+        val frame = TpmsManager.buildExchangeTyresFrame(0x00, 0x10)
+        assertEquals(7, frame.size)
+        assertEquals(0x55.toByte(), frame[0])
+        assertEquals(0xAA.toByte(), frame[1])
+        assertEquals(0x07.toByte(), frame[2])
+        assertEquals(0x03.toByte(), frame[3])
+        assertEquals(0x00.toByte(), frame[4])
+        assertEquals(0x10.toByte(), frame[5])
+        var expected = 0
+        for (i in 0 until frame.size - 1) expected = expected xor (frame[i].toInt() and 0xFF)
+        assertEquals(expected.toByte(), frame[6])
+    }
+
+    @Test
+    fun `swapping positions moves the cached readings`() {
+        val parser = TpmsParser()
+        parser.processBytes(frame(0x55, 0xAA, 0x08, 0x00, 0x47, 0x47, 0x00))
+        parser.processBytes(frame(0x55, 0xAA, 0x08, 0x10, 0x4B, 0x43, 0x00))
+        val flBefore = parser.tpmsState.value.frontLeft!!
+        val rlBefore = parser.tpmsState.value.rearLeft!!
+        parser.swapPositions(0x00, 0x10)
+        val state = parser.tpmsState.value
+        assertEquals(0x00, state.frontLeft?.position)
+        assertEquals(rlBefore.pressurePsi, state.frontLeft?.pressurePsi ?: -1.0, 0.001)
+        assertEquals(0x10, state.rearLeft?.position)
+        assertEquals(flBefore.pressurePsi, state.rearLeft?.pressurePsi ?: -1.0, 0.001)
     }
 
     @Test
@@ -153,16 +236,17 @@ class TpmsProtocolTest {
     }
 
     @Test
-    fun `no-signal flag keeps lastReportMs frozen`() {
+    fun `no-signal transition counts as a real change`() {
         val parser = TpmsParser()
         parser.processBytes(frame(0x55, 0xAA, 0x08, 0x00, 0x47, 0x47, 0x00))
-        val first = parser.tpmsState.value.frontLeft!!
         Thread.sleep(15)
-        // Status 0x20 = no signal: the sensor is not reporting.
+        // Status 0x20 = no signal: the sensor stopped reporting. The status byte itself
+        // changing IS new information from the receiver, so it counts as a real change.
         parser.processBytes(frame(0x55, 0xAA, 0x08, 0x00, 0x47, 0x47, 0x20))
         val second = parser.tpmsState.value.frontLeft!!
         assertTrue(second.noSignal)
-        assertEquals(first.lastReportMs, second.lastReportMs)
+        assertFalse(second.cached)
+        assertNotNull(second.lastChangeMs)
     }
 
     @Test
@@ -171,11 +255,12 @@ class TpmsProtocolTest {
         parser.processBytes(frame(0x55, 0xAA, 0x08, 0x00, 0x47, 0x47, 0x00))
         val first = parser.tpmsState.value.frontLeft!!
         Thread.sleep(15)
-        // A parked car repeats the very same values: lastReportMs stays frozen, but the
-        // receiver did hear the sensor, so lastHeardMs must advance.
+        // A parked car repeats the very same values: no measurement is proven, but the
+        // receiver did see a frame, so lastHeardMs must advance.
         parser.processBytes(frame(0x55, 0xAA, 0x08, 0x00, 0x47, 0x47, 0x00))
         val second = parser.tpmsState.value.frontLeft!!
-        assertEquals(first.lastReportMs, second.lastReportMs)
+        assertTrue(second.cached)
+        assertNull(second.lastChangeMs)
         assertTrue(second.lastHeardMs > first.lastHeardMs)
     }
 

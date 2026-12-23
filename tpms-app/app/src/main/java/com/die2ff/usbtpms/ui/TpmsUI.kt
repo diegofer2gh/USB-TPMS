@@ -57,9 +57,7 @@ private val CompactDashboardHeight = 560.dp
 @Composable
 fun TpmsDashboard(
     state: TpmsState,
-    onPairingClick: () -> Unit,
-    onSettingsClick: () -> Unit,
-    onLogClick: () -> Unit = {}
+    onSettingsClick: () -> Unit
 ) {
     val useBar          by TpmsManager.useBar.collectAsState()
     val lowPressurePsi  by TpmsManager.lowPressurePsi.collectAsState()
@@ -74,10 +72,10 @@ fun TpmsDashboard(
     var currentTime by remember { mutableStateOf(System.currentTimeMillis()) }
     LaunchedEffect(Unit) { while (true) { delay(1000); currentTime = System.currentTimeMillis() } }
 
-    // "Moving" only when at least two wheels were heard from recently. lastUpdatedMs is
-    // re-broadcast by the receiver and is always ~now, so it cannot be used here.
+    // "Moving" only when at least two wheels produced a proven measurement recently.
+    // lastUpdatedMs is re-broadcast by the receiver and is always ~now, so it cannot be used.
     val checkActive: (TireData?) -> Boolean = { data ->
-        data != null && (currentTime - data.lastHeardMs) < 120_000L
+        data != null && !data.cached && data.measurementAgeMs(currentTime) < 120_000L
     }
     val isVehicleMoving = checkActive(state.frontLeft) || checkActive(state.frontRight) ||
                           checkActive(state.rearLeft) || checkActive(state.rearRight)
@@ -117,6 +115,14 @@ fun TpmsDashboard(
                     Text(pillText, color = pillColor, fontSize = 14.sp, fontWeight = FontWeight.Bold,
                         modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp))
                 }
+                Spacer(modifier = Modifier.width(10.dp))
+                // Standard Android placement for settings: a gear icon in the top bar.
+                IconButton(
+                    onClick = onSettingsClick,
+                    modifier = Modifier.size(48.dp)
+                ) {
+                    Text("⚙️", fontSize = 24.sp)
+                }
             }
             Box(modifier = if (isCompact) Modifier.fillMaxWidth().height(340.dp)
                            else Modifier.weight(1f).fillMaxWidth()) {
@@ -146,27 +152,6 @@ fun TpmsDashboard(
                         modifier = Modifier.fillMaxWidth(0.72f).height(128.dp))
                 }
             }
-            Row(modifier = Modifier.fillMaxWidth().padding(top = 10.dp, bottom = 4.dp),
-                horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                Button(onClick = onPairingClick, colors = ButtonDefaults.buttonColors(containerColor = ChipBg),
-                    shape = RoundedCornerShape(24.dp),
-                    border = androidx.compose.foundation.BorderStroke(1.dp, CardBorder.copy(alpha = 0.5f)),
-                    modifier = Modifier.height(52.dp).weight(1f)) {
-                    Text(stringResource(R.string.action_id_study), color = Color.White, fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
-                }
-                Button(onClick = onSettingsClick, colors = ButtonDefaults.buttonColors(containerColor = ChipBg),
-                    shape = RoundedCornerShape(24.dp),
-                    border = androidx.compose.foundation.BorderStroke(1.dp, CardBorder.copy(alpha = 0.5f)),
-                    modifier = Modifier.height(52.dp).weight(1f)) {
-                    Text(stringResource(R.string.action_settings), color = Color.White, fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
-                }
-                Button(onClick = onLogClick, colors = ButtonDefaults.buttonColors(containerColor = ChipBg),
-                    shape = RoundedCornerShape(24.dp),
-                    border = androidx.compose.foundation.BorderStroke(1.dp, CardBorder.copy(alpha = 0.5f)),
-                    modifier = Modifier.height(52.dp).weight(0.7f)) {
-                    Text(stringResource(R.string.action_log), color = Color.White, fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
-                }
-            }
             }
         }
     }
@@ -194,7 +179,7 @@ fun wheelStateColor(
     if (pressureProblem) return Color(0xFFFF3B30)
     if (data.isLowBattery) return Color(0xFFFF9800)
     val limitMs = if (offlineMinutes > 0) offlineMinutes * 60_000L else Long.MAX_VALUE
-    if (newDataMs - data.lastHeardMs > limitMs) return Color(0xFFFF9800)
+    if (data.cached || data.measurementAgeMs(newDataMs) > limitMs) return Color(0xFFFF9800)
     return AccentGreen
 }
 
@@ -418,9 +403,9 @@ fun TireCard(
     val isSnoozed = isAlert && maxSnoozeUntil > currentTime
     val minutesLeft = if (maxSnoozeUntil == Long.MAX_VALUE) -1
                       else ((maxSnoozeUntil - currentTime + 59999L) / 60000L).toInt().coerceAtLeast(0)
-    // Stale = the sensor itself has been silent for a while (not the receiver's re-broadcast).
+    // Stale = no proven measurement for a while (the receiver's re-broadcast does not count).
     val silentCutoffMs = if (offlineMinutes > 0) offlineMinutes * 60_000L else 300_000L
-    val isStale = data != null && (currentTime - data.lastHeardMs) > silentCutoffMs
+    val isStale = data != null && (data.cached || data.measurementAgeMs(currentTime) > silentCutoffMs)
     val trend = TpmsManager.getTrend(title)
     val inf = rememberInfiniteTransition(label = "pulse")
     val pulseBg by inf.animateColor(
@@ -476,42 +461,48 @@ fun TireCard(
                 val tempStr = if (useFahrenheit) stringResource(R.string.temp_fahrenheit, Math.round(data.temperatureC * 9f / 5f + 32f))
                               else stringResource(R.string.temp_celsius, data.temperatureC)
                 val statusLabel = when {
-                    isStale                            -> stringResource(R.string.status_signal_lost)
                     alarmKey?.endsWith(":Low") == true -> stringResource(R.string.status_low_pressure)
                     alarmKey?.endsWith(":High") == true -> stringResource(R.string.status_high_pressure)
                     alarmKey?.endsWith(":Temp") == true -> stringResource(R.string.status_hot)
                     alarmKey?.endsWith(":FastLeak") == true -> stringResource(R.string.status_fast_leak)
                     alarmKey?.endsWith(":SlowLeak") == true -> stringResource(R.string.status_slow_leak)
                     alarmKey?.endsWith(":Batt") == true -> stringResource(R.string.status_low_battery)
+                    data.cached                        -> stringResource(R.string.status_cached)
+                    isStale                            -> stringResource(R.string.status_signal_lost)
                     else                               -> stringResource(R.string.status_normal)
                 }
                 val statusColor = when {
                     isStale                           -> Color(0xFFFF8C00)
                     isAlert && !isSnoozed && !isSilentNotice -> Color(0xFFFF5555)
                     isSnoozed || isSilentNotice       -> Color(0xFFFFD600)
+                    data.cached                       -> Color(0xFFFFAA00)
                     else                              -> AccentGreen
                 }
 
                 // Sensor state heuristics & age indicator (diagnostic dot).
-                // Uses "last heard" (receiver saw the sensor awake) rather than the re-broadcast
-                // timestamp, so a parked car repeating the same readings is not "offline". The
-                // offline cut-off is the user-configured silent-sensor threshold.
-                val ageSec = ((currentTime - data.lastHeardMs) / 1000L).toInt()
+                // The age is measured from the last PROVEN measurement. The receiver replays
+                // its cache every couple of seconds and this firmware never sets the
+                // no-signal bit, so "when did a frame arrive" is meaningless: it is always
+                // now, even for a sensor that no longer exists.
+                val ageSec = (data.measurementAgeMs(currentTime) / 1000L).toInt()
                 val offlineSec = offlineMinutes * 60
                 val offlineConfigured = offlineMinutes > 0
                 val diagLabel = when {
+                    data.cached -> stringResource(R.string.diag_cached)
                     offlineConfigured && ageSec > offlineSec -> stringResource(R.string.diag_offline)
                     isVehicleMoving && ageSec >= 80 -> stringResource(R.string.diag_signal_drop)
                     ageSec >= 80 -> stringResource(R.string.diag_idle)
                     else -> stringResource(R.string.diag_running)
                 }
                 val diagColor = when {
+                    data.cached -> Color(0xFFFFAA00)
                     offlineConfigured && ageSec > offlineSec -> Color(0xFF888899)
                     isVehicleMoving && ageSec >= 80 -> Color(0xFFFF3333)
                     ageSec >= 80 -> Color(0xFFFFAA00)
                     else -> AccentGreen
                 }
-                val isBlinking = isVehicleMoving && ageSec >= 80 && !(offlineConfigured && ageSec > offlineSec)
+                val isBlinking = !data.cached && isVehicleMoving && ageSec >= 80 &&
+                    !(offlineConfigured && ageSec > offlineSec)
 
                 val blinkingAlpha by inf.animateFloat(
                     initialValue = 0.3f, targetValue = 1f,
@@ -520,17 +511,25 @@ fun TireCard(
                 val finalAlpha = if (isBlinking) blinkingAlpha else 1f
 
                 val ageText = when {
+                    data.cached -> stringResource(R.string.age_cached)
                     ageSec < 5   -> stringResource(R.string.age_live)
                     ageSec < 60  -> stringResource(R.string.age_seconds, ageSec)
                     else         -> stringResource(R.string.age_minutes, ageSec / 60)
-                }                // Absolute time of the last measurement, so it is obvious at a glance
+                }
+                // Absolute time of the last proven measurement, so it is obvious at a glance
                 // whether a tyre is reporting late (or not at all).
                 val measuredColor = when {
+                    data.cached    -> Color(0xFFFFAA00)
                     isStale        -> Color(0xFFFF8C00)
                     ageSec >= 80   -> Color(0xFFFFAA00)
                     else           -> Color(0x99FFFFFF)
                 }
-                val measuredText = stringResource(R.string.last_update_time, measuredAtText(data.lastReportMs, currentTime))
+                val measuredText = if (data.cached) {
+                    stringResource(R.string.last_update_cached)
+                } else {
+                    stringResource(R.string.last_update_time,
+                        measuredAtText(data.lastChangeMs ?: data.firstSeenMs, currentTime))
+                }
                 val snoozeText = if (minutesLeft < 0) stringResource(R.string.snooze_restart)
                                  else stringResource(R.string.snooze_minutes, minutesLeft)
 

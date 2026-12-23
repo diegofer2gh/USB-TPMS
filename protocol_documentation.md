@@ -23,8 +23,37 @@ Example Frame: `55 AA 08 01 47 47 00 F6`
 | **6** | **Status** | Hardware Flags. <br>`00` = Normal <br>`08` = Hardware Alarm (e.g., 0 psi / leak) <br>*Other bits (like `01` or `02`) are likely used for Low Battery flags.* | `00` (Normal State) |
 | **7** | **Checksum** | XOR of Bytes 0 through 6 | `F6` |
 
-## Alarm & Battery Architecture
+## No timestamps — how to tell live data from cache
 
+The 8-byte telemetry frame carries **no measurement time**. The receiver only replays
+its in-memory state over the serial port every ~2 seconds, forever, until a sensor
+wakes up and updates that memory. This has two consequences:
+
+* A sensor that has been **removed** (or a spare position that was never fitted) keeps
+  being broadcast with its last stored pressure and temperature. Nothing in the frame
+  says the reading is old.
+* `status & 0x20` ("no signal") is **not raised** by the TY05/TY06 firmware seen in the
+  field, so it cannot be used to detect a dead sensor.
+
+The app therefore treats a reading as a **proven measurement** only when the values
+(pressure, temperature or status byte) *change* while it is listening. Until then the
+card is shown as "cached" and its measurement age keeps growing. The only way to obtain
+a real timestamp from the hardware would be a clock/time-seed command, which this
+firmware does not implement.
+
+## Commands (host → receiver)
+
+| Frame | Meaning |
+| :--- | :--- |
+| `55 AA 06 19 00 <chk>` | Heartbeat |
+| `55 AA 06 01 <pos> <chk>` | Start pairing for position `pos` |
+| `55 AA 06 06 00 <chk>` | Stop pairing |
+| `55 AA 06 07 00 <chk>` | Query sensor IDs (answered with 9-byte frames) |
+| `55 AA 07 03 <pos1> <pos2> <chk>` | **Exchange tyres**: swap the sensors of two positions |
+| `55 AA 0A 05 <pos> <id0..3> <chk>` | Write a sensor ID for a position (all-zero ID = remove that sensor) |
+| `55 AA 06 58 55 <chk>` | **Reset device**: erase all paired sensors and cached readings |
+
+## Alarm & Battery Architecture
 ### 1. Hardware Alarms (From the Sensor/Receiver)
 The physical sensor triggers an immediate alert on critical events (like unscrewing it or a rapid puncture). This sets the **Status Byte** to `08`. Our tests confirmed that during a rapid pressure drop to `0.0 psi`, the status immediately changes to `08`.
 

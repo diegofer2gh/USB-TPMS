@@ -57,6 +57,7 @@ fun PairingUI(onBack: () -> Unit, onPairPosition: (Int) -> Unit) {
     val sensorIds by TpmsManager.sensorIds.collectAsState()
     val scanState by TpmsManager.sensorScan.collectAsState()
     var editingPosition by remember { mutableStateOf<PairingPosition?>(null) }
+    var clearingPosition by remember { mutableStateOf<PairingPosition?>(null) }
 
     LaunchedEffect(Unit) { TpmsManager.querySensorIds() }
 
@@ -154,19 +155,19 @@ fun PairingUI(onBack: () -> Unit, onPairPosition: (Int) -> Unit) {
                 }
                 Row(modifier = Modifier.fillMaxSize(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     Column(modifier = Modifier.weight(1f).fillMaxHeight(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        PairingCard(TIRE_POSITIONS[0], sensorIds[0], pairingState, handleCardClick, { editingPosition = TIRE_POSITIONS[0] }, Modifier.weight(1f))
-                        PairingCard(TIRE_POSITIONS[2], sensorIds[16], pairingState, handleCardClick, { editingPosition = TIRE_POSITIONS[2] }, Modifier.weight(1f))
+                        PairingCard(TIRE_POSITIONS[0], sensorIds[0], pairingState, handleCardClick, { editingPosition = TIRE_POSITIONS[0] }, { clearingPosition = TIRE_POSITIONS[0] }, Modifier.weight(1f))
+                        PairingCard(TIRE_POSITIONS[2], sensorIds[16], pairingState, handleCardClick, { editingPosition = TIRE_POSITIONS[2] }, { clearingPosition = TIRE_POSITIONS[2] }, Modifier.weight(1f))
                     }
                     Spacer(modifier = Modifier.width(104.dp))
                     Column(modifier = Modifier.weight(1f).fillMaxHeight(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        PairingCard(TIRE_POSITIONS[1], sensorIds[1], pairingState, handleCardClick, { editingPosition = TIRE_POSITIONS[1] }, Modifier.weight(1f))
-                        PairingCard(TIRE_POSITIONS[3], sensorIds[17], pairingState, handleCardClick, { editingPosition = TIRE_POSITIONS[3] }, Modifier.weight(1f))
+                        PairingCard(TIRE_POSITIONS[1], sensorIds[1], pairingState, handleCardClick, { editingPosition = TIRE_POSITIONS[1] }, { clearingPosition = TIRE_POSITIONS[1] }, Modifier.weight(1f))
+                        PairingCard(TIRE_POSITIONS[3], sensorIds[17], pairingState, handleCardClick, { editingPosition = TIRE_POSITIONS[3] }, { clearingPosition = TIRE_POSITIONS[3] }, Modifier.weight(1f))
                     }
                 }
             }
             // Fifth (spare) position: always available for pairing, like the dashboard card.
             Row(modifier = Modifier.fillMaxWidth().padding(top = 8.dp), horizontalArrangement = Arrangement.Center) {
-                PairingCard(TIRE_POSITIONS[4], sensorIds[5], pairingState, handleCardClick, { editingPosition = TIRE_POSITIONS[4] },
+                PairingCard(TIRE_POSITIONS[4], sensorIds[5], pairingState, handleCardClick, { editingPosition = TIRE_POSITIONS[4] }, { clearingPosition = TIRE_POSITIONS[4] },
                     Modifier.fillMaxWidth(0.62f).height(120.dp))
             }
             Spacer(modifier = Modifier.height(12.dp))
@@ -189,6 +190,50 @@ fun PairingUI(onBack: () -> Unit, onPairPosition: (Int) -> Unit) {
             onDismiss = { editingPosition = null }
         )
     }
+
+    clearingPosition?.let { pos ->
+        ClearSensorDialog(
+            position = pos,
+            currentId = sensorIds[pos.code],
+            onDismiss = { clearingPosition = null }
+        )
+    }
+}
+
+/**
+ * Confirms removing ONE sensor from the receiver. The other tyres keep their pairings,
+ * which makes it safe to test a re-pairing: if it fails, only that position is affected.
+ */
+@Composable
+private fun ClearSensorDialog(position: PairingPosition, currentId: String?, onDismiss: () -> Unit) {
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        containerColor = Surface2,
+        title = {
+            Text(stringResource(R.string.clear_sensor_title, tireLabel(position.name)),
+                color = Color.White, fontSize = 20.sp, fontWeight = FontWeight.Bold)
+        },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Text(stringResource(R.string.clear_sensor_text, tireLabel(position.name)),
+                    color = Color(0xFFCCCCDD), fontSize = 15.sp)
+                if (currentId != null) {
+                    Text(stringResource(R.string.sensor_id_value, currentId),
+                        color = Color(0xFF88AACC), fontSize = 15.sp, fontWeight = FontWeight.Medium)
+                }
+            }
+        },
+        confirmButton = {
+            TextButton(onClick = {
+                TpmsManager.clearSensor(position.code)
+                onDismiss()
+            }) { Text(stringResource(R.string.clear_sensor_confirm), color = Color(0xFFFF6B6B),
+                fontSize = 17.sp, fontWeight = FontWeight.Bold) }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) { Text(stringResource(R.string.btn_cancel), fontSize = 17.sp) }
+        }
+    )
 }
 
 /**
@@ -313,6 +358,7 @@ private fun PairingCard(
     position: PairingPosition,
     sensorId: String?,
     state: PairingState, onPair: (Int) -> Unit, onEditId: () -> Unit,
+    onClear: () -> Unit,
     modifier: Modifier = Modifier
 ) {
     val posCode = position.code
@@ -360,6 +406,17 @@ private fun PairingCard(
                     textAlign = TextAlign.Center,
                     modifier = Modifier.padding(vertical = 4.dp)
                 )
+            }
+            // Per-sensor erase: removes this pairing only, the other tyres keep working.
+            if (!sensorId.isNullOrEmpty()) {
+                TextButton(
+                    onClick = onClear,
+                    contentPadding = PaddingValues(horizontal = 8.dp, vertical = 0.dp),
+                    modifier = Modifier.height(26.dp)
+                ) {
+                    Text(stringResource(R.string.clear_sensor_action), color = Color(0xFFFF8A80),
+                        fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+                }
             }
             if (isPairing) {
                 val elapsed = 120 - (state as PairingState.Pairing).timeRemainingSec

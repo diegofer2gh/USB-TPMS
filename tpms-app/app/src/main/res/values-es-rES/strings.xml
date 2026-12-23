@@ -6,9 +6,10 @@
     <string name="dashboard_title">🚗  TPMS del vehículo</string>
     <string name="usb_connected">● USB conectado</string>
     <string name="usb_waiting">○ Esperando USB</string>
-    <string name="action_id_study">Estudio ID 🔔</string>
+    <string name="action_id_study">Emparejar sensor 🔔</string>
     <string name="action_settings">Ajustes ⚙️</string>
     <string name="action_log">Registro 📜</string>
+    <string name="action_move_sensors">Mover sensores 🔀</string>
 
     <!-- Tyre names -->
     <string name="tire_front_left">Delantera izq.</string>
@@ -38,10 +39,14 @@
     <string name="diag_signal_drop">Pérdida de señal</string>
     <string name="diag_idle">Inactivo</string>
     <string name="diag_running">En marcha</string>
+    <string name="diag_cached">Datos en caché</string>
     <string name="age_live">en vivo</string>
+    <string name="age_cached">sin medir aún</string>
     <string name="age_seconds">%1$ds</string>
     <string name="age_minutes">%1$dm</string>
     <string name="last_update_time">Última lectura: %1$s</string>
+    <string name="last_update_cached">Última lectura: caché del receptor (sin medición nueva)</string>
+    <string name="status_cached">⟳ En caché</string>
     <string name="searching">Buscando…</string>
 
     <!-- Snooze -->
@@ -63,6 +68,17 @@
     <string name="section_updates">🔄  Actualizaciones</string>
     <string name="section_thresholds">🔔  Umbrales de alarma</string>
     <string name="section_spare">🚙  Neumático de repuesto</string>
+    <string name="section_pairing">🔔  Emparejamiento de sensores</string>
+    <string name="pairing_section_desc">Abre el asistente de emparejamiento para registrar un sensor nuevo, buscar sensores o escribir un ID de sensor manualmente.</string>
+    <string name="section_move_sensors">🔀  Mover sensores</string>
+    <string name="move_sensors_desc">Indica al receptor que dos sensores han cambiado de posición (por ejemplo al rotar las ruedas). No hace falta volver a emparejarlos.</string>
+    <string name="exchange_title">🔀 Mover sensores</string>
+    <string name="exchange_help">Selecciona las dos posiciones cuyos sensores has intercambiado. El receptor reasigna los IDs guardados, así que no hay que desmontar ni emparejar nada de nuevo.</string>
+    <string name="exchange_not_connected">El receptor USB no está conectado: el cambio no se puede enviar ahora mismo.</string>
+    <string name="exchange_current_ids">ID de sensor registrado en cada posición</string>
+    <string name="exchange_pick_two">Toca las dos posiciones que quieres intercambiar</string>
+    <string name="exchange_selection">%1$s  ⇄  %2$s</string>
+    <string name="exchange_confirm">Intercambiar estos dos sensores</string>
     <string name="spare_enable_label">Mostrar y vigilar el neumático de repuesto</string>
     <string name="spare_enable_desc">Añade una quinta tarjeta para el sensor de la rueda de repuesto (posición 0x05).</string>
     <string name="pressure_unit">Unidad de presión</string>
@@ -86,6 +102,7 @@
     <string name="test_alarm">Probar alarma 🔊</string>
     <string name="stop">Parar 🛑</string>
     <string name="return_to_dashboard">← Volver al panel</string>
+    <string name="back_to_settings">← Volver a ajustes</string>
     <string name="display_value_bar">%1$.1f bar</string>
     <string name="display_value_psi">%1$d PSI</string>
     <string name="display_value_celsius">%1$d °C</string>
@@ -117,11 +134,21 @@
     <string name="sensor_id_label">ID del sensor</string>
     <string name="sensor_id_invalid">El ID debe tener exactamente 8 caracteres hexadecimales (0-9, A-F).</string>
     <string name="sensor_id_write">Escribir</string>
+    <string name="clear_sensor_action">🗑 Quitar sensor</string>
+    <string name="clear_sensor_title">¿Quitar el sensor de %1$s?</string>
+    <string name="clear_sensor_text">Solo se quita del receptor el sensor de %1$s. Los demás neumáticos conservan su emparejamiento y sus lecturas, así que puedes probar a emparejar de nuevo sin riesgo.</string>
+    <string name="clear_sensor_confirm">Quitar</string>
 
     <!-- Diagnostic log -->
     <string name="section_diagnostics">📜  Diagnóstico</string>
     <string name="diagnostics_desc">Registro completo de tramas recibidas, alarmas, emparejamiento y búsquedas de sensores. Puedes exportarlo con Compartir o abrir un issue en GitHub con él.</string>
     <string name="open_log">Abrir registro de diagnóstico 📜</string>
+    <string name="clear_receiver_title">🧹 Borrar la memoria del receptor</string>
+    <string name="clear_receiver_desc">Envía el reset por hardware al receptor USB, borrando TODOS los sensores emparejados y todas las lecturas guardadas. Para quitar solo un sensor y probar el emparejamiento sin riesgo, usa Ajustes → Emparejar sensor → 🗑 Quitar sensor. Tendrás que volver a emparejar los sensores.</string>
+    <string name="clear_receiver_button">Borrar datos del receptor USB</string>
+    <string name="clear_receiver_confirm_title">¿Borrar el receptor?</string>
+    <string name="clear_receiver_confirm_text">Esto elimina todos los sensores emparejados en el receptor USB y sus lecturas guardadas. Los sensores que sigan montados habrá que emparejarlos otra vez (ID Study). No se puede deshacer.</string>
+    <string name="clear_receiver_confirm_yes">Borrar</string>
     <string name="log_title">📜 Registro de diagnóstico</string>
     <string name="log_lines">%1$d líneas</string>
     <string name="log_share">Compartir 📤</string>
@@ -239,6 +266,8 @@
     <string name="alarm_slow_leak_psi">¡%1$s fuga lenta! %2$.1f PSI</string>
     <string name="alarm_low_battery">Batería baja en el sensor %1$s</string>
     <string name="alarm_offline">Sensor %1$s sin conexión — sin señal durante %2$s</string>
+    <string name="alarm_offline_cached">Sensor %1$s sin conexión — el receptor solo repite datos en caché (sin medición nueva desde hace %2$s)</string>
+    <string name="detail_cached">Esta lectura es la caché del receptor: no se ha recibido ninguna medición nueva desde que la app se conectó.</string>
     <string name="silence_minutes">%1$d min</string>
     <string name="silence_hours">%1$d h %2$02d min</string>
 

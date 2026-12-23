@@ -53,7 +53,12 @@ private val AccentGreen = Color(0xFF00E676)
 private val CompactSettingsHeight = 620.dp
 
 @Composable
-fun SettingsUI(onBack: () -> Unit, onLogClick: () -> Unit = {}) {
+fun SettingsUI(
+    onBack: () -> Unit,
+    onLogClick: () -> Unit = {},
+    onPairingClick: () -> Unit = {},
+    onMoveSensorsClick: () -> Unit = {}
+) {
     val context      = LocalContext.current
     val useBar       by TpmsManager.useBar.collectAsState()
     val highPressure by TpmsManager.highPressurePsi.collectAsState()
@@ -179,6 +184,38 @@ fun SettingsUI(onBack: () -> Unit, onLogClick: () -> Unit = {}) {
         }
     }
 
+    val pairingSection: @Composable ColumnScope.() -> Unit = {
+        SettingsStaticHeader(stringResource(R.string.section_pairing))
+        Column(
+            modifier = Modifier.fillMaxWidth().background(Surface1, RoundedCornerShape(12.dp)).padding(12.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            Text(stringResource(R.string.pairing_section_desc), color = Color(0xFF9999AA), fontSize = 14.sp)
+            Button(
+                onClick = onPairingClick,
+                colors = ButtonDefaults.buttonColors(containerColor = Surface3),
+                shape = RoundedCornerShape(10.dp),
+                modifier = Modifier.fillMaxWidth().height(52.dp)
+            ) { Text(stringResource(R.string.action_id_study), color = Color.White, fontSize = 16.sp, fontWeight = FontWeight.SemiBold) }
+        }
+    }
+
+    val moveSensorsSection: @Composable ColumnScope.() -> Unit = {
+        SettingsStaticHeader(stringResource(R.string.section_move_sensors))
+        Column(
+            modifier = Modifier.fillMaxWidth().background(Surface1, RoundedCornerShape(12.dp)).padding(12.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            Text(stringResource(R.string.move_sensors_desc), color = Color(0xFF9999AA), fontSize = 14.sp)
+            Button(
+                onClick = onMoveSensorsClick,
+                colors = ButtonDefaults.buttonColors(containerColor = Surface3),
+                shape = RoundedCornerShape(10.dp),
+                modifier = Modifier.fillMaxWidth().height(52.dp)
+            ) { Text(stringResource(R.string.action_move_sensors), color = Color.White, fontSize = 16.sp, fontWeight = FontWeight.SemiBold) }
+        }
+    }
+
     val silentSensorSection: @Composable ColumnScope.() -> Unit = {
         SettingsSectionHeader(stringResource(R.string.section_silent_sensor), silentSensorExpanded) { silentSensorExpanded = !silentSensorExpanded }
         if (silentSensorExpanded) {
@@ -231,6 +268,7 @@ fun SettingsUI(onBack: () -> Unit, onLogClick: () -> Unit = {}) {
     val diagnosticsSection: @Composable ColumnScope.() -> Unit = {
         SettingsSectionHeader(stringResource(R.string.section_diagnostics), diagnosticsExpanded) { diagnosticsExpanded = !diagnosticsExpanded }
         if (diagnosticsExpanded) {
+            var confirmReset by remember { mutableStateOf(false) }
             Column(
                 modifier = Modifier.fillMaxWidth().background(Surface1, RoundedCornerShape(12.dp)).padding(12.dp),
                 verticalArrangement = Arrangement.spacedBy(8.dp)
@@ -242,6 +280,43 @@ fun SettingsUI(onBack: () -> Unit, onLogClick: () -> Unit = {}) {
                     shape = RoundedCornerShape(10.dp),
                     modifier = Modifier.fillMaxWidth().height(52.dp)
                 ) { Text(stringResource(R.string.open_log), color = Color.White, fontSize = 16.sp, fontWeight = FontWeight.SemiBold) }
+
+                HorizontalDivider(color = Color(0x11FFFFFF))
+
+                Text(stringResource(R.string.clear_receiver_title), color = Color.White, fontSize = 17.sp, fontWeight = FontWeight.Medium)
+                Text(stringResource(R.string.clear_receiver_desc), color = Color(0xFF9999AA), fontSize = 14.sp)
+                Button(
+                    onClick = { confirmReset = true },
+                    colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF7A1B1B)),
+                    shape = RoundedCornerShape(10.dp),
+                    modifier = Modifier.fillMaxWidth().height(52.dp)
+                ) {
+                    Text(stringResource(R.string.clear_receiver_button), color = Color.White,
+                        fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
+                }
+
+                if (confirmReset) {
+                    AlertDialog(
+                        onDismissRequest = { confirmReset = false },
+                        containerColor = Surface2,
+                        title = { Text(stringResource(R.string.clear_receiver_confirm_title),
+                            color = Color.White, fontSize = 20.sp, fontWeight = FontWeight.Bold) },
+                        text = { Text(stringResource(R.string.clear_receiver_confirm_text),
+                            color = Color(0xFFCCCCDD), fontSize = 16.sp) },
+                        confirmButton = {
+                            TextButton(onClick = {
+                                TpmsManager.resetDevice()
+                                confirmReset = false
+                            }) { Text(stringResource(R.string.clear_receiver_confirm_yes),
+                                color = Color(0xFFFF6B6B), fontSize = 17.sp, fontWeight = FontWeight.Bold) }
+                        },
+                        dismissButton = {
+                            TextButton(onClick = { confirmReset = false }) {
+                                Text(stringResource(R.string.btn_cancel), fontSize = 17.sp)
+                            }
+                        }
+                    )
+                }
             }
         }
     }
@@ -313,6 +388,8 @@ fun SettingsUI(onBack: () -> Unit, onLogClick: () -> Unit = {}) {
                 soundSection()
                 calibrationSection()
                 spareSection()
+                pairingSection()
+                moveSensorsSection()
                 silentSensorSection()
                 diagnosticsSection()
                 thresholdsSection()
@@ -337,6 +414,8 @@ fun SettingsUI(onBack: () -> Unit, onLogClick: () -> Unit = {}) {
                     soundSection()
                     calibrationSection()
                     spareSection()
+                    pairingSection()
+                    moveSensorsSection()
                     silentSensorSection()
                     diagnosticsSection()
                     updatesSection()
@@ -357,6 +436,18 @@ fun SettingsUI(onBack: () -> Unit, onLogClick: () -> Unit = {}) {
             ) { Text(stringResource(R.string.return_to_dashboard), color = Color.White, fontSize = 17.sp) }
         }
         }
+    }
+}
+
+@Composable
+private fun SettingsStaticHeader(title: String) {
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp)
+    ) {
+        Text(title, color = Color(0xFF7788AA), fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
+        Spacer(modifier = Modifier.width(8.dp))
+        HorizontalDivider(modifier = Modifier.weight(1f), color = Color(0x22FFFFFF))
     }
 }
 

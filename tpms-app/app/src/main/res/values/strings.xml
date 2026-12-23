@@ -5,9 +5,10 @@
     <string name="dashboard_title">🚗  Vehicle TPMS</string>
     <string name="usb_connected">● USB Connected</string>
     <string name="usb_waiting">○ Waiting for USB</string>
-    <string name="action_id_study">ID Study 🔔</string>
+    <string name="action_id_study">Pair sensor 🔔</string>
     <string name="action_settings">Settings ⚙️</string>
     <string name="action_log">Log 📜</string>
+    <string name="action_move_sensors">Move sensors 🔀</string>
 
     <!-- Tyre names -->
     <string name="tire_front_left">Front Left</string>
@@ -37,10 +38,14 @@
     <string name="diag_signal_drop">Signal Drop</string>
     <string name="diag_idle">Idle</string>
     <string name="diag_running">Running</string>
+    <string name="diag_cached">Cached data</string>
     <string name="age_live">live</string>
+    <string name="age_cached">not measured yet</string>
     <string name="age_seconds">%1$ds</string>
     <string name="age_minutes">%1$dm</string>
     <string name="last_update_time">Last reading: %1$s</string>
+    <string name="last_update_cached">Last reading: receiver cache (no new measurement)</string>
+    <string name="status_cached">⟳ Cached</string>
     <string name="searching">Searching…</string>
 
     <!-- Snooze -->
@@ -62,6 +67,17 @@
     <string name="section_updates">🔄  App Updates</string>
     <string name="section_thresholds">🔔  Alarm Thresholds</string>
     <string name="section_spare">🚙  Spare Tyre</string>
+    <string name="section_pairing">🔔  Sensor Pairing</string>
+    <string name="pairing_section_desc">Open the pairing wizard to register a new sensor, search for sensors or write a sensor ID manually.</string>
+    <string name="section_move_sensors">🔀  Move sensors</string>
+    <string name="move_sensors_desc">Tell the receiver that two sensors have changed position (for example after rotating the wheels). No re-pairing needed.</string>
+    <string name="exchange_title">🔀 Move sensors</string>
+    <string name="exchange_help">Select the two tyre positions whose sensors you have swapped. The receiver re-assigns the stored sensor IDs, so nothing has to be removed or paired again.</string>
+    <string name="exchange_not_connected">The USB receiver is not connected: the change cannot be sent right now.</string>
+    <string name="exchange_current_ids">Sensor ID currently registered per position</string>
+    <string name="exchange_pick_two">Tap the two positions to swap</string>
+    <string name="exchange_selection">%1$s  ⇄  %2$s</string>
+    <string name="exchange_confirm">Swap these two sensors</string>
     <string name="spare_enable_label">Show and monitor spare tyre</string>
     <string name="spare_enable_desc">Adds a fifth tyre card for the spare-wheel sensor (position 0x05).</string>
     <string name="pressure_unit">Pressure Unit</string>
@@ -85,6 +101,7 @@
     <string name="test_alarm">Test Alarm 🔊</string>
     <string name="stop">Stop 🛑</string>
     <string name="return_to_dashboard">← Return to Dashboard</string>
+    <string name="back_to_settings">← Back to Settings</string>
     <string name="display_value_bar">%1$.1f Bar</string>
     <string name="display_value_psi">%1$d PSI</string>
     <string name="display_value_celsius">%1$d °C</string>
@@ -116,11 +133,21 @@
     <string name="sensor_id_label">Sensor ID</string>
     <string name="sensor_id_invalid">The ID must be exactly 8 hex characters (0-9, A-F).</string>
     <string name="sensor_id_write">Write</string>
+    <string name="clear_sensor_action">🗑 Remove sensor</string>
+    <string name="clear_sensor_title">Remove the sensor of %1$s?</string>
+    <string name="clear_sensor_text">Only the sensor of %1$s is removed from the receiver. The other tyres keep their pairings and readings, so you can test pairing again without risk.</string>
+    <string name="clear_sensor_confirm">Remove</string>
 
     <!-- Diagnostic log -->
     <string name="section_diagnostics">📜  Diagnostics</string>
     <string name="diagnostics_desc">Full log of received frames, alarms, pairing and sensor searches. Export it with Share or open a GitHub issue with it.</string>
     <string name="open_log">Open diagnostic log 📜</string>
+    <string name="clear_receiver_title">🧹 Clear the receiver\'s memory</string>
+    <string name="clear_receiver_desc">Sends the hardware reset to the USB receiver, erasing EVERY paired sensor and every cached reading. To remove just one sensor and test pairing safely, use Settings → Pair sensor → 🗑 Remove sensor instead. You will have to pair the sensors again.</string>
+    <string name="clear_receiver_button">Erase USB receiver data</string>
+    <string name="clear_receiver_confirm_title">Erase the receiver?</string>
+    <string name="clear_receiver_confirm_text">This deletes all sensors paired in the USB receiver and its stored readings. Sensors that are still fitted will have to be paired again (ID Study). This cannot be undone.</string>
+    <string name="clear_receiver_confirm_yes">Erase</string>
     <string name="log_title">📜 Diagnostic log</string>
     <string name="log_lines">%1$d lines</string>
     <string name="log_share">Share 📤</string>
@@ -238,6 +265,8 @@
     <string name="alarm_slow_leak_psi">%1$s Slow Leak! %2$.1f PSI</string>
     <string name="alarm_low_battery">%1$s Sensor Battery Low</string>
     <string name="alarm_offline">%1$s Sensor Offline — no signal for %2$s</string>
+    <string name="alarm_offline_cached">%1$s Sensor Offline — the receiver only replays cached data (no new measurement for %2$s)</string>
+    <string name="detail_cached">This reading is the receiver\'s cache: no new measurement has been received since the app connected.</string>
     <string name="silence_minutes">%1$d min</string>
     <string name="silence_hours">%1$d h %2$02d min</string>
 

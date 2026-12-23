@@ -158,7 +158,7 @@ fun LogUI(onBack: () -> Unit) {
                 colors = ButtonDefaults.buttonColors(containerColor = Surface2),
                 shape = RoundedCornerShape(12.dp),
                 modifier = Modifier.fillMaxWidth().height(52.dp)
-            ) { Text(stringResource(R.string.return_to_dashboard), color = Color.White, fontSize = 17.sp) }
+            ) { Text(stringResource(R.string.back_to_settings), color = Color.White, fontSize = 17.sp) }
         }
     }
 }

@@ -23,16 +23,20 @@ Designed specifically to replace the unstable, crash-prone "StoreBao" applicatio
 * **Interactive Dashboard:**
   * Live PSI / BAR pressure readings with dynamic trend arrows (▲ rising / ▼ falling).
   * Real-time temperature (°C / °F) with dynamic thermal color coding.
-  * **Last-reading time per tyre:** each card shows when that sensor last reported fresh data (with day/month if it is not from today), so a tyre that has stopped reporting is obvious at a glance.
+  * **Last-reading time per tyre, or "cached":** the receiver has no timestamps and simply replays its memory, so each card shows the time of the last **proven** measurement (a value that actually changed while listening). A sensor that only repeats the receiver's cache — a removed sensor, or a spare position that was never fitted — is labelled **⟳ Cached** instead of showing an invented time.
   * Sensor battery health indicators (🔋 / 🪫).
   * Sensor diagnostic status (Running, Idle, Signal Drop).
 * **Sensor Calibration:** Fine-tune individual tire pressure offsets (±0.50 BAR / ±7.0 PSI) directly from the settings to calibrate against workshop pressure gauges.
 * **Optional Fifth Tyre (Spare):** enable the spare-wheel sensor in settings to show and monitor a fifth card (position `0x05`).
-* **Sensor ID Pairing Wizard:** step-by-step on-screen pairing guide ("ID Study") to easily pair replacement sensors. Each position's sensor ID is shown and can be edited to **write a new sensor's ID manually**, so a failed sensor can be replaced without the unscrew/screw dance.
-* **Sensor search:** **ID Study → Search new sensors** walks all five positions in pairing mode and detects/registers sensors that are present but not yet known, without needing their ID in advance.
+* **Sensor Pairing Wizard:** step-by-step on-screen pairing guide (**Settings → Pair sensor**, formerly "ID Study") to easily pair replacement sensors. Each position's sensor ID is shown and can be edited to **write a new sensor's ID manually**, so a failed sensor can be replaced without the unscrew/screw dance.
+* **Move sensors:** **Settings → Move sensors** uses the receiver's *exchange tyres* command to tell it that two sensors have changed position (e.g. after rotating the wheels, front to rear) — no re-pairing, no unscrewing.
+* **Erase the receiver:** **Settings → Diagnostics → Erase USB receiver data** sends the hardware reset, wiping every paired sensor and cached reading so the app starts from scratch and only shows sensors that really transmit.
+* **Remove just one sensor:** each position card in **Settings → Pair sensor** has a **🗑 Remove sensor** action that deletes only that pairing (writes a zero ID to that position), so you can test re-pairing without risking the other tyres.
+* **Sensor search:** **Settings → Pair sensor → Search new sensors** walks all five positions in pairing mode and detects/registers sensors that are present but not yet known, without needing their ID in advance.
+* **Standard Android navigation:** a gear icon in the dashboard header opens Settings; the pairing wizard, move-sensors screen and diagnostic log are reached from there, so the dashboard needs no scrolling to find buttons.
 * **Sticky alarm overlay:** every alarm opens a full-screen overlay that **stays until you tap it**, showing the tyre/sensor, the alarm type, the exact message and the readings at the moment of the alarm (pressure, temperature, status byte, age of the last reading, sensor ID, thresholds) — no more alerts that vanish before they can be read.
 * **Silent-sensor alert (configurable):** a sensor that stops sending data is **not** treated like a tyre losing pressure. You choose how many minutes of silence trigger the notice (default **10 min**, 0 disables it) and whether it should **sound + show the full-screen alarm** or only update the tyre card and a quiet notification. Pressure, temperature, leak and low-battery alarms always behave as safety alarms.
-* **Diagnostic log:** every received frame, alarm (raise and clear), pairing/ID operation, sensor search and USB event is recorded in a rotating log file. Open it from the dashboard (**Log 📜**) or Settings → Diagnostics, filter to alarms, **share** it through the system share sheet or open a **pre-filled GitHub issue** with the latest lines.
+* **Diagnostic log:** every received frame, alarm (raise and clear), pairing/ID operation, sensor search and USB event is recorded in a rotating log file. Open it from **Settings → Diagnostics**, filter to alarms, **share** it through the system share sheet or open a **pre-filled GitHub issue** with the latest lines.
 * **In-App Updates:** Checks this repository's GitHub releases over the head unit's own internet connection and installs them after confirmation.
 * **Multi-language:** Ships in English and **Spanish (Spain)** using standard Android resources (`values/`, `values-es-rES/`); the UI follows the system language.
 * **Head-unit friendly layout:** On short landscape screens the dashboard, settings and pairing screens scroll instead of clipping at the bottom.
@@ -129,8 +133,8 @@ Tap the **Settings ⚙️** button at the bottom of the dashboard:
 * **Threshold Steppers:** Configure custom limits for High Pressure, Low Pressure, and High Temperature.
 * **Test Alarm:** Verify speaker volume and chime playback directly inside the vehicle.
 
-### 5. Pairing a New Sensor ("ID Study")
-1. Tap **ID Study 🔔** on the dashboard.
+### 5. Pairing a New Sensor
+1. Tap the **gear icon ⚙️** in the dashboard header, then **Settings → Pair sensor 🔔**.
 2. Select the tire position you wish to pair (`FL`, `FR`, `RL`, `RR` or the `SP` spare).
 3. Follow the wizard steps:
    * **Step 1:** Unscrew the sensor from the tire valve stem (the system will detect the rapid drop).
@@ -142,6 +146,15 @@ to type the 8-hex-character ID printed on a replacement sensor and press **Write
 receiver registers it immediately, so you can swap a broken sensor for a new one (with a
 different ID) without removing it from the valve.
 
+**Removing one sensor:** each position card also has a **🗑 Remove sensor** button. It
+deletes only that pairing (the receiver is told that position has no sensor) and leaves
+the other tyres untouched, so you can remove one, pair it again and verify the wizard
+works without risking the rest.### 5a. Moving sensors after rotating the wheels
+**Settings → Move sensors 🔀** lets you tell the receiver that two sensors have changed
+position — for example when the front wheels are moved to the rear. Tap the two
+positions and confirm: the receiver re-assigns the stored sensor IDs, so nothing has to
+be removed, re-paired or unscrewed.
+
 ### 5b. Spare Tyre
 * Enable **Settings → Spare Tyre** to show a fifth card for the spare-wheel sensor.
 * The spare sensor only transmits when its pressure changes or the wheel turns, so it is
@@ -149,6 +162,7 @@ different ID) without removing it from the valve.
 
 ### 6. Diagnostic log & alarm overlay
 * The log (`files/logs/tpms.log`) records frames, alarms, pairing, sensor searches and USB events. Repeated cached frames are written once a minute to keep it readable.
+* **Settings → Diagnostics → Erase USB receiver data** sends the hardware reset, wiping every paired sensor and cached reading so the app starts from scratch. Use it when a removed sensor still shows values; sensors must then be paired again.
 * **Share** exports a full report (app/Android/device info, thresholds, current tyre state and the log) as a text file.
 * **GitHub issue** opens a pre-filled issue in this repository with the latest log lines; attach the exported file if needed.
 * The alarm overlay is sticky by design: only a tap on "Understood" closes it.
