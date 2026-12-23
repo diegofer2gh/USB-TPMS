@@ -14,6 +14,7 @@ import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import com.die2ff.usbtpms.i18n.TireNames
 
 enum class PairingStep {
     WAITING_FOR_DROP,
@@ -138,6 +139,9 @@ object TpmsManager {
     /** Sensor hardware IDs per tyre position code, as read from / written to the receiver. */
     private val _sensorIds = MutableStateFlow<Map<Int, String>>(emptyMap())
     val sensorIds = _sensorIds.asStateFlow()
+
+    /** All-zero ID: writing it to a position tells the receiver "no sensor here". */
+    const val ZERO_SENSOR_ID = "00000000"
 
     private val _isConnected = MutableStateFlow(false)
     val isConnected = _isConnected.asStateFlow()
@@ -594,6 +598,60 @@ object TpmsManager {
     }
 
     /**
+     * Moves (exchanges) the sensors of two tyre positions in the receiver.
+     *
+     * Frame: [0x55, 0xAA, 0x07, 0x03, position1, position2, checksum]
+     *
+     * This is the "exchange tyres" command of the TY05/TY06 family. It is what the original
+     * app used when the wheels are rotated (front tyres moved to the rear, etc.): the
+     * receiver re-assigns the two stored sensor IDs to the new positions, so no sensor has
+     * to be removed, re-paired or re-unscrewed.
+     *
+     * The local state is swapped optimistically as well, so the dashboard is correct
+     * immediately even if the receiver is slow to confirm.
+     */
+    fun exchangeTyres(positionA: Int, positionB: Int): Boolean {
+        if (positionA == positionB) return false
+        if (TireNames.forPosition(positionA) == null || TireNames.forPosition(positionB) == null) {
+            com.die2ff.usbtpms.log.TpmsLog.w("Cmd",
+                "Rejected tyre exchange between invalid positions 0x${positionA.toString(16)} " +
+                "and 0x${positionB.toString(16)}")
+            return false
+        }
+        val frame = buildExchangeTyresFrame(positionA, positionB)
+        com.die2ff.usbtpms.log.TpmsLog.i("Cmd",
+            "Exchange tyres ${positionName(positionA)} <-> ${positionName(positionB)}: ${hex(frame)}")
+        _commandsToSend.tryEmit(frame)
+
+        // Swap the stored IDs and the cached readings so the UI follows the hardware at once.
+        val ids = _sensorIds.value
+        val idA = ids[positionA]
+        val idB = ids[positionB]
+        _sensorIds.update {
+            val mutable = it.toMutableMap()
+            if (idB != null) mutable[positionA] = idB else mutable.remove(positionA)
+            if (idA != null) mutable[positionB] = idA else mutable.remove(positionB)
+            mutable
+        }
+        prefs?.edit()?.putString("sensor_ids", serializeSensorIds(_sensorIds.value))?.apply()
+        parser.swapPositions(positionA, positionB)
+        return true
+    }
+
+    /** Builds the "exchange tyres" frame: [0x55, 0xAA, 0x07, 0x03, pos1, pos2, checksum]. */
+    fun buildExchangeTyresFrame(positionA: Int, positionB: Int): ByteArray {
+        val frame = ByteArray(7)
+        frame[0] = 0x55.toByte()
+        frame[1] = 0xAA.toByte()
+        frame[2] = 0x07.toByte()
+        frame[3] = 0x03.toByte()
+        frame[4] = positionA.toByte()
+        frame[5] = positionB.toByte()
+        frame[6] = calcChecksum(frame)
+        return frame
+    }
+
+    /**
      * Writes a sensor hardware ID to the receiver for a given tyre position.
      *
      * Frame: [0x55, 0xAA, 0x0A, 0x05, position_code, id0, id1, id2, id3, checksum]
@@ -607,8 +665,7 @@ object TpmsManager {
      * acknowledge the write (older firmwares).
      */
     fun writeSensorId(positionCode: Int, hexId: String): Boolean {
-        if (!isValidSensorId(hexId)) {
-            com.die2ff.usbtpms.log.TpmsLog.w("Cmd", "Rejected invalid sensor ID '$hexId' for ${positionName(positionCode)}")
+        if (!isValidSensorId(hexId)) {            com.die2ff.usbtpms.log.TpmsLog.w("Cmd", "Rejected invalid sensor ID '$hexId' for ${positionName(positionCode)}")
             return false
         }
         val frame = buildWriteSensorIdFrame(positionCode, hexId)
@@ -623,6 +680,41 @@ object TpmsManager {
         recordSensorId(positionCode, hexId)
     }
 
+    /**
+     * Removes the sensor of ONE position from the receiver, leaving the others paired.
+     *
+     * The receiver's protocol has no documented "erase this sensor" command: the only
+     * wipe it knows is the global reset (`55 AA 06 58 55`). Writing a zero ID to a single
+     * position is therefore the per-sensor equivalent of the original app's "clear ID"
+     * action: the receiver is told that no sensor is registered at that position, which
+     * erases that one pairing and its cached reading while the other tyres keep working.
+     *
+     * Use [resetDevice] only when you really want to wipe every pairing.
+     */
+    fun clearSensor(positionCode: Int): Boolean {
+        if (TireNames.forPosition(positionCode) == null) {
+            com.die2ff.usbtpms.log.TpmsLog.w("Cmd",
+                "Rejected clearing invalid position 0x${positionCode.toString(16)}")
+            return false
+        }
+        val frame = buildWriteSensorIdFrame(positionCode, ZERO_SENSOR_ID)
+        com.die2ff.usbtpms.log.TpmsLog.i("Cmd",
+            "Clear sensor ${positionName(positionCode)} (write zero ID): ${hex(frame)}")
+        _commandsToSend.tryEmit(frame)
+
+        // Forget the ID and the cached reading of that position only, so the card goes back
+        // to "searching" instead of showing the receiver's stale values.
+        _sensorIds.update { it - positionCode }
+        prefs?.edit()?.putString("sensor_ids", serializeSensorIds(_sensorIds.value))?.apply()
+        parser.clearPosition(positionCode)
+        com.die2ff.usbtpms.log.TpmsLog.w("Cmd",
+            "Sensor ${positionName(positionCode)} removed: pair it again with Pair sensor.")
+        return true
+    }
+
+    /** True when nothing is paired at this position (no ID known). */
+    fun isPositionEmpty(positionCode: Int): Boolean = _sensorIds.value[positionCode] == null
+
     fun resetDevice() {
         // Frame: [0x55, 0xAA, 0x06, 0x58, 0x55, checksum]
         val frame = ByteArray(6)
@@ -634,6 +726,14 @@ object TpmsManager {
         frame[5] = calcChecksum(frame)
         com.die2ff.usbtpms.log.TpmsLog.i("Cmd", "Reset device: ${hex(frame)}")
         _commandsToSend.tryEmit(frame)
+        // The receiver answers by wiping its paired sensors and its cached readings, so the
+        // app must forget them too. The old cached frames must not keep being shown as if
+        // they were live data.
+        clearSensorIds()
+        parser.reset()
+        com.die2ff.usbtpms.log.TpmsLog.w("Cmd",
+            "Receiver reset: all paired sensors and cached readings are being erased. " +
+            "Sensors must be paired again.")
     }
 
     /** Formats a frame as hex for the diagnostic log. */

@@ -12,22 +12,43 @@ data class TireData(
     val temperatureC: Int,
     val isLowBattery: Boolean,
     val status: Int = 0,
+    /**
+     * When the receiver last re-broadcast this reading. It is ALWAYS ~now and is NOT a
+     * measurement time: the receiver replays its cache every couple of seconds.
+     */
     val lastUpdatedMs: Long = System.currentTimeMillis(),
     /** True when the receiver flags this sensor as "no signal" (status bit 0x20). */
     val noSignal: Boolean = false,
     /**
-     * When this sensor last reported fresh data. The receiver keeps re-broadcasting its
-     * cached state, so [lastUpdatedMs] is always ~now; this timestamp only advances when
-     * the sensor actually sends something (no-signal bit clear, or values changed).
+     * When the values actually changed while we were listening, or `null` if we have only
+     * ever seen the receiver replay the reading it already had when we connected.
+     *
+     * The 8-byte protocol carries no timestamp, so this is the only honest "measurement
+     * time" we can offer: a non-null value proves the sensor transmitted *after* we
+     * connected. A non-existent sensor (stale entry left in the receiver's memory) keeps
+     * this null forever, which is exactly how it can be told apart from a live one.
      */
-    val lastReportMs: Long = System.currentTimeMillis(),
+    val lastChangeMs: Long? = null,
+    /** True while no value change has been observed since we connected (cached replay). */
+    val cached: Boolean = true,
     /**
      * When the receiver last heard this sensor awake (no-signal bit clear), even if the
-     * values did not change. This is what the "silent sensor" alert uses: a parked car
-     * legitimately repeats identical readings for hours.
+     * values did not change. Kept for diagnostics only: on the TY05/TY06 firmware seen in
+     * the field the no-signal bit is never raised, so this value is always ~now and cannot
+     * be used to decide whether data is real.
      */
-    val lastHeardMs: Long = System.currentTimeMillis()
-)
+    val lastHeardMs: Long = System.currentTimeMillis(),
+    /** When this position was first seen in the current USB session. */
+    val firstSeenMs: Long = System.currentTimeMillis()
+) {
+    /**
+     * Age of the newest proven measurement. Falls back to the moment we first saw the
+     * position, so a receiver that only ever replays its cache keeps ageing instead of
+     * looking permanently "live".
+     */
+    fun measurementAgeMs(now: Long = System.currentTimeMillis()): Long =
+        now - (lastChangeMs ?: firstSeenMs)
+}
 
 data class TpmsState(
     val frontLeft: TireData? = null,
@@ -43,6 +64,64 @@ class TpmsParser {
     val tpmsState: StateFlow<TpmsState> = _tpmsState.asStateFlow()
 
     private val buffer = ArrayDeque<Byte>()
+
+    /**
+     * Drops everything we know about the tyres.
+     *
+     * Must be called every time the USB link is (re)established: the receiver replays its
+     * memory as soon as it is opened, and without this reset the previous session's
+     * timestamps and "verified" flags would leak into the new one.
+     */
+    fun reset() {
+        buffer.clear()
+        _tpmsState.value = TpmsState()
+    }
+
+    /** Forgets one position only, leaving the other tyres untouched. */
+    fun clearPosition(positionCode: Int) {
+        _tpmsState.update { current ->
+            when (positionCode) {
+                0x00 -> current.copy(frontLeft = null)
+                0x01 -> current.copy(frontRight = null)
+                0x10 -> current.copy(rearLeft = null)
+                0x11 -> current.copy(rearRight = null)
+                0x05 -> current.copy(spare = null)
+                else -> current
+            }
+        }
+    }
+
+    /**
+     * Swaps the cached readings of two positions, mirroring the receiver's "exchange tyres"
+     * command. The receiver re-assigns the sensor IDs internally; we do the same with what we
+     * have in memory so the dashboard does not show the old tyre in the old slot until the
+     * next frame arrives.
+     */
+    fun swapPositions(positionA: Int, positionB: Int) {
+        val current = _tpmsState.value
+        fun get(code: Int): TireData? = when (code) {
+            0x00 -> current.frontLeft
+            0x01 -> current.frontRight
+            0x10 -> current.rearLeft
+            0x11 -> current.rearRight
+            0x05 -> current.spare
+            else -> null
+        }
+        val a = get(positionA)
+        val b = get(positionB)
+        fun set(state: TpmsState, code: Int, value: TireData?): TpmsState = when (code) {
+            0x00 -> state.copy(frontLeft = value?.copy(position = 0x00))
+            0x01 -> state.copy(frontRight = value?.copy(position = 0x01))
+            0x10 -> state.copy(rearLeft = value?.copy(position = 0x10))
+            0x11 -> state.copy(rearRight = value?.copy(position = 0x11))
+            0x05 -> state.copy(spare = value?.copy(position = 0x05))
+            else -> state
+        }
+        var next = current
+        next = set(next, positionA, b)
+        next = set(next, positionB, a)
+        _tpmsState.value = next
+    }
 
     fun processBytes(bytes: ByteArray) {
         buffer.addAll(bytes.toList())
@@ -114,9 +193,12 @@ class TpmsParser {
                 val noSignal = (status and 0x20) != 0
 
                 val now = System.currentTimeMillis()
-                // The receiver repeats its cached state forever, so we only consider the
-                // sensor "fresh" when it is not flagged as no-signal and its values changed
-                // since the previous frame (or it is the very first frame we see).
+                // The receiver repeats its cached state forever and the frame itself carries
+                // no timestamp. The only evidence that a sensor is really transmitting is a
+                // CHANGE in its values (or the no-signal flag clearing). The very first frame
+                // after connecting proves nothing: it is whatever the receiver had in memory,
+                // possibly from a sensor that was removed months ago. It is therefore marked
+                // as cached until the first real change is observed.
                 val previous = when (position) {
                     0x00 -> _tpmsState.value.frontLeft
                     0x01 -> _tpmsState.value.frontRight
@@ -129,8 +211,11 @@ class TpmsParser {
                     previous.pressurePsi != pressurePsi ||
                     previous.temperatureC != temperatureC ||
                     previous.status != status
-                val lastReportMs = if (!noSignal && hasFreshValues) now
-                                   else previous?.lastReportMs ?: now
+                // "Fresh" only counts once the sensor itself changed something. The first
+                // frame we ever see for a position is the receiver's cache, not a measurement.
+                val sawChange = previous != null && hasFreshValues
+                val cached = if (sawChange) false else previous?.cached ?: true
+                val lastChangeMs = if (sawChange) now else previous?.lastChangeMs
                 // "Heard" advances whenever the sensor is awake, even if the readings are the
                 // same as before (a parked car). This is what the silent-sensor alert uses.
                 val lastHeardMs = if (!noSignal) now
@@ -144,19 +229,25 @@ class TpmsParser {
                     status = status,
                     lastUpdatedMs = now,
                     noSignal = noSignal,
-                    lastReportMs = lastReportMs,
-                    lastHeardMs = lastHeardMs
+                    lastChangeMs = lastChangeMs,
+                    cached = cached,
+                    lastHeardMs = lastHeardMs,
+                    firstSeenMs = previous?.firstSeenMs ?: now
                 )
 
                 val sensorName = com.die2ff.usbtpms.i18n.TireNames.forPosition(position)
                 if (sensorName != null) {
                     TpmsLog.frame(
                         "RX", position, hex(frame),
-                        changed = hasFreshValues && !noSignal
+                        changed = sawChange && !noSignal
                     )
-                    if (hasFreshValues && !noSignal) {
+                    if (sawChange && !noSignal) {
                         TpmsLog.i("RX", "${com.die2ff.usbtpms.i18n.positionLabel(position)}: " +
                             "${"%.1f".format(pressurePsi)} psi, ${temperatureC}°C, status=0x${status.toString(16).padStart(2, '0')}")
+                    } else if (previous == null) {
+                        TpmsLog.i("RX", "${com.die2ff.usbtpms.i18n.positionLabel(position)}: " +
+                            "first frame is the receiver's cache (${"%.1f".format(pressurePsi)} psi, " +
+                            "${temperatureC}°C) — waiting for the sensor to change a value")
                     }
                 } else {
                     TpmsLog.warnRateLimited("pos$position", "RX", "Unknown position 0x${position.toString(16)}: ${hex(frame)}")

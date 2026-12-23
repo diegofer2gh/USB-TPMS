@@ -235,7 +235,6 @@ class TpmsService : Service() {
     @Synchronized
     private fun connectUsb(requestPermission: Boolean = true) {
         if (isConnected) return
-
         val manager = getSystemService(Context.USB_SERVICE) as UsbManager
         val drivers = UsbSerialProber.getDefaultProber().findAllDrivers(manager)
         if (drivers.isEmpty()) {
@@ -278,6 +277,9 @@ class TpmsService : Service() {
             port.setParameters(19200, 8, UsbSerialPort.STOPBITS_1, UsbSerialPort.PARITY_NONE)
             usbPort = port
             isConnected = true
+            // The receiver replays its cache as soon as the port opens. Start from a clean
+            // slate so no timestamp or "verified" flag survives from the previous session.
+            TpmsManager.parser.reset()
             TpmsManager.setConnected(true)
             TpmsLog.i("Usb", "Connected at 19200 8N1 (${device.deviceName})")
             startCommunicationLoops()
@@ -405,8 +407,9 @@ class TpmsService : Service() {
                 "0x${tire.status.toString(16).uppercase().padStart(2, '0')}",
                 if (tire.noSignal) getString(R.string.detail_status_no_signal) else "",
                 if (tire.isLowBattery) getString(R.string.detail_status_low_battery) else ""))
-            val lastReading = (System.currentTimeMillis() - tire.lastReportMs) / 1000
+            val lastReading = tire.measurementAgeMs() / 1000
             sb.appendLine(getString(R.string.detail_last_reading, lastReading))
+            if (tire.cached) sb.appendLine(getString(R.string.detail_cached))
         } else {
             sb.appendLine(getString(R.string.detail_no_data))
         }
@@ -555,11 +558,19 @@ class TpmsService : Service() {
                 // a tyre losing pressure, so by default it only shows on the card/notification.
                 // The spare sensor only transmits when its pressure changes or the wheel turns,
                 // so it is normal for it to stay silent for long periods: never alarm on it.
+                //
+                // The age is measured from the last PROVEN measurement, not from the last
+                // re-broadcast: the receiver replays its cache every couple of seconds and the
+                // no-signal bit is never set by this firmware, so anything based on "when did
+                // a frame arrive" would always look live, even for a sensor that does not exist.
                 else if (name != TireNames.SPARE && offlineMinutes > 0) {
-                    val ageMs = now - tire.lastHeardMs
+                    val ageMs = tire.measurementAgeMs(now)
                     if (ageMs > offlineThresholdMs) {
                         tireAlarmKey = "$name:Offline"
-                        tireAlarmMsg = getString(R.string.alarm_offline, tireLabel(name), formatSilence(ageMs))
+                        tireAlarmMsg = getString(
+                            if (tire.cached) R.string.alarm_offline_cached else R.string.alarm_offline,
+                            tireLabel(name), formatSilence(ageMs)
+                        )
                     }
                 }
             }

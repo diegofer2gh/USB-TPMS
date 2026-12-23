@@ -218,11 +218,12 @@ object TpmsLog {
             "RL" to state.rearLeft, "RR" to state.rearRight, "SP" to state.spare
         ).forEach { (name, tire) ->
             if (tire != null) {
-                val age = (System.currentTimeMillis() - tire.lastHeardMs) / 1000
+                val age = tire.measurementAgeMs() / 1000
                 sb.appendLine(
                     "$name: ${"%.1f".format(tire.pressurePsi)} psi, ${tire.temperatureC} C, " +
                     "status=0x${tire.status.toString(16).padStart(2, '0')}, noSignal=${tire.noSignal}, " +
-                    "batteryLow=${tire.isLowBattery}, lastHeard=${age}s ago"
+                    "batteryLow=${tire.isLowBattery}, cached=${tire.cached}, " +
+                    "lastMeasured=${if (tire.lastChangeMs == null) "never" else "${age}s ago"}"
                 )
             }
         }

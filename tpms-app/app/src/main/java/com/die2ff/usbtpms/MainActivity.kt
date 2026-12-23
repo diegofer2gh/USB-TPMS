@@ -16,6 +16,7 @@ import androidx.activity.compose.setContent
 import androidx.compose.runtime.*
 import com.die2ff.usbtpms.log.TpmsLog
 import com.die2ff.usbtpms.ui.AlarmOverlayHost
+import com.die2ff.usbtpms.ui.ExchangeUI
 import com.die2ff.usbtpms.ui.LogUI
 import com.die2ff.usbtpms.ui.PairingUI
 import com.die2ff.usbtpms.ui.SettingsUI
@@ -104,17 +105,18 @@ class MainActivity : ComponentActivity() {
             when (currentScreen) {
                 "dashboard" -> TpmsDashboard(
                     state = tpmsState,
-                    onPairingClick = { currentScreen = "pairing" },
-                    onSettingsClick = { currentScreen = "settings" },
-                    onLogClick = { currentScreen = "log" }
+                    onSettingsClick = { currentScreen = "settings" }
                 )
                 "settings" -> SettingsUI(
                     onBack = { currentScreen = "dashboard" },
-                    onLogClick = { currentScreen = "log" }
+                    onLogClick = { currentScreen = "log" },
+                    onPairingClick = { currentScreen = "pairing" },
+                    onMoveSensorsClick = { currentScreen = "exchange" }
                 )
-                "log" -> LogUI(onBack = { currentScreen = "dashboard" })
+                "exchange" -> ExchangeUI(onBack = { currentScreen = "settings" })
+                "log" -> LogUI(onBack = { currentScreen = "settings" })
                 "pairing" -> PairingUI(
-                    onBack = { currentScreen = "dashboard" },
+                    onBack = { currentScreen = "settings" },
                     onPairPosition = { pos ->
                         TpmsManager.startPairing(pos)
                         Toast.makeText(this, getString(R.string.toast_pairing_started, pos), Toast.LENGTH_LONG).show()
