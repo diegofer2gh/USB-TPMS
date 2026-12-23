@@ -1,0 +1,23 @@
+tpms-app/app/build.gradle.kts
+  s_7e7ead627bff22::t_22a00312a8fc14 22-23
+tpms-app/app/src/main/java/com/die2ff/usbtpms/ui/PairingUI.kt
+  s_7e7ead627bff22::t_c0e709c9ebf369 60,158-159,163-164,170,193-236,361,410-420
+tpms-app/app/src/main/java/com/die2ff/usbtpms/ui/SettingsUI.kt
+  s_7e7ead627bff22::t_6dc5e8366af69d 56-61,187-218,271,283-319,391-392,417-418,442-453
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.6",
+  "base_commit_sha": "e31cd3c7d65b6e6bdaaf5a36c4e4c7cbf3b6e10f",
+  "prompts": {},
+  "sessions": {
+    "s_7e7ead627bff22": {
+      "agent_id": {
+        "tool": "opencode",
+        "id": "ses_d5e2f1dc7ffe3p7EYwdv3bZs1G",
+        "model": "inditex/KAIA/deepseek-v4.1-flash"
+      },
+      "human_author": "Diego Fernandez Fernandez <diegoff@tempe.es>"
+    }
+  }
+}
