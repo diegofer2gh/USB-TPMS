@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/tpms_widget_root"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="@android:color/transparent"
+    android:clickable="true"
+    android:contentDescription="@string/tpms_widget_description"
+    android:focusable="true"
+    android:padding="2dp">
+
+    <ImageView
+        android:id="@+id/tpms_widget_icon"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:contentDescription="@string/tpms_widget_description"
+        android:scaleType="fitCenter"
+        android:src="@drawable/tpms_widget_gris" />
+</FrameLayout>

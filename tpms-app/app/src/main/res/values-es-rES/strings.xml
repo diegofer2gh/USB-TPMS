@@ -1,4 +1,6 @@
 <resources>
+    <string name="vehicle_diagram_description">Vehículo y sensores TPMS</string>
+    <string name="tpms_widget_description">Estado TPMS: verde correcto, rojo presión o temperatura, amarillo batería, gris sin datos.</string>
     <!-- Spanish (Spain). Only the strings that differ from the English default are
          translated here; anything missing falls back to values/strings.xml. -->
 
