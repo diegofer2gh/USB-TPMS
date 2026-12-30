@@ -57,6 +57,17 @@
             android:name=".update.InstallResultReceiver"
             android:exported="false" />
 
+        <receiver
+            android:name=".TpmsWidgetProvider"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/tpms_widget_info" />
+        </receiver>
+
         <!-- Shares the diagnostic log through the system share sheet -->
         <provider
             android:name="androidx.core.content.FileProvider"

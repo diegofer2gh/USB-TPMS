@@ -30,6 +30,8 @@ import com.die2ff.usbtpms.log.TpmsLog
 import kotlinx.coroutines.*
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.merge
 
 class TpmsService : Service() {
 
@@ -351,6 +353,18 @@ class TpmsService : Service() {
                     evaluateAlarms(state)
                 }
         }
+        serviceScope.launch {
+            merge(
+                TpmsManager.tpmsState.map { Unit },
+                TpmsManager.activeAlarms.map { Unit },
+                TpmsManager.lowPressurePsi.map { Unit },
+                TpmsManager.highPressurePsi.map { Unit },
+                TpmsManager.highTempC.map { Unit },
+                TpmsManager.spareEnabled.map { Unit }
+            ).collect {
+                TpmsWidgetProvider.updateAll(this@TpmsService)
+            }
+        }
         // Also re-evaluate on a plain timer. If the USB link drops entirely (cable knocked
         // loose, receiver dies), tpmsState stops changing and the collector above never
         // re-fires — without this, a full signal loss would never trigger the offline alarm.
@@ -358,6 +372,7 @@ class TpmsService : Service() {
             while (isActive) {
                 delay(OFFLINE_CHECK_TICK_MS)
                 evaluateAlarms(TpmsManager.tpmsState.value)
+                TpmsWidgetProvider.updateAll(this@TpmsService)
             }
         }
     }

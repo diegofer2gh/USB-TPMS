@@ -24,6 +24,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.die2ff.usbtpms.R
@@ -168,7 +169,7 @@ fun PairingUI(onBack: () -> Unit, onPairPosition: (Int) -> Unit) {
             // Fifth (spare) position: always available for pairing, like the dashboard card.
             Row(modifier = Modifier.fillMaxWidth().padding(top = 8.dp), horizontalArrangement = Arrangement.Center) {
                 PairingCard(TIRE_POSITIONS[4], sensorIds[5], pairingState, handleCardClick, { editingPosition = TIRE_POSITIONS[4] }, { clearingPosition = TIRE_POSITIONS[4] },
-                    Modifier.fillMaxWidth(0.62f).height(120.dp))
+                    Modifier.fillMaxWidth(0.72f).height(128.dp), shortCard = true)
             }
             Spacer(modifier = Modifier.height(12.dp))
             Button(
@@ -359,7 +360,8 @@ private fun PairingCard(
     sensorId: String?,
     state: PairingState, onPair: (Int) -> Unit, onEditId: () -> Unit,
     onClear: () -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    shortCard: Boolean = false
 ) {
     val posCode = position.code
     val isPairing = state is PairingState.Pairing && state.positionCode == posCode
@@ -371,6 +373,19 @@ private fun PairingCard(
     val bgColor     = when { isSuccess -> Color(0xCC004D22); isPairing -> Color(0xCC0E2E16); else -> Surface1 }
     val borderColor = when { isSuccess -> AccentGreen; isPairing -> pulseBorder; else -> Color(0x22FFFFFF) }
     val shortCode = stringResource(TireNames.shortLabelRes(position.name))
+    val statusText = when {
+        isSuccess -> stringResource(R.string.pairing_paired)
+        isPairing -> {
+            val p = state as PairingState.Pairing
+            val stepTxt = if (p.step == PairingStep.WAITING_FOR_DROP) stringResource(R.string.pairing_unscrew)
+                          else stringResource(R.string.pairing_screw_back)
+            stringResource(R.string.pairing_progress, p.timeRemainingSec, stepTxt)
+        }
+        else -> stringResource(R.string.pairing_tap_to_pair)
+    }
+    val statusColor = when { isSuccess -> AccentGreen; isPairing -> AccentGreen; else -> Color(0xFF6666AA) }
+    val hasSensorId = !sensorId.isNullOrEmpty()
+
     Card(
         modifier = modifier.fillMaxWidth(),
         colors = CardDefaults.cardColors(containerColor = bgColor),
@@ -379,64 +394,106 @@ private fun PairingCard(
         elevation = CardDefaults.cardElevation(defaultElevation = if (isPairing) 12.dp else 6.dp),
         onClick = { onPair(posCode) }
     ) {
-        Column(modifier = Modifier.fillMaxSize().padding(horizontal = 10.dp, vertical = 8.dp),
-            horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.SpaceEvenly) {
-            Surface(
-                shape = RoundedCornerShape(20.dp),
-                color = when { isSuccess -> AccentGreen.copy(0.3f); isPairing -> AccentGreen.copy(0.2f); else -> Accent.copy(0.15f) },
-                border = androidx.compose.foundation.BorderStroke(1.dp, if (isPairing || isSuccess) AccentGreen else Accent.copy(0.5f))
-            ) {
-                Text(shortCode, color = if (isPairing || isSuccess) AccentGreen else Accent,
-                    fontSize = 16.sp, fontWeight = FontWeight.ExtraBold,
-                    modifier = Modifier.padding(horizontal = 14.dp, vertical = 4.dp))
+        BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
+            // The spare card is short and wide, so the vertical stack used by the four wheel
+            // cards overflows it (badge + name + ID + erase action + status do not fit) and the
+            // bottom is clipped by the card bounds. Short cards use two columns instead.
+            val isShortCard = shortCard || (maxHeight < 170.dp && maxWidth > maxHeight)
+
+            val badge: @Composable () -> Unit = {
+                Surface(
+                    shape = RoundedCornerShape(20.dp),
+                    color = when { isSuccess -> AccentGreen.copy(0.3f); isPairing -> AccentGreen.copy(0.2f); else -> Accent.copy(0.15f) },
+                    border = androidx.compose.foundation.BorderStroke(1.dp, if (isPairing || isSuccess) AccentGreen else Accent.copy(0.5f))
+                ) {
+                    Text(shortCode, color = if (isPairing || isSuccess) AccentGreen else Accent,
+                        fontSize = if (isShortCard) 14.sp else 16.sp, fontWeight = FontWeight.ExtraBold,
+                        modifier = Modifier.padding(horizontal = if (isShortCard) 10.dp else 14.dp, vertical = 3.dp))
+                }
             }
-            Text(tireLabel(position.name), fontSize = 17.sp, fontWeight = FontWeight.SemiBold,
-                color = Color(0xFFCCCCDD), textAlign = TextAlign.Center)
+            val name: @Composable () -> Unit = {
+                Text(tireLabel(position.name), fontSize = if (isShortCard) 15.sp else 17.sp,
+                    fontWeight = FontWeight.SemiBold, color = Color(0xFFCCCCDD), textAlign = TextAlign.Center,
+                    maxLines = if (isShortCard) 2 else 1, overflow = TextOverflow.Ellipsis)
+            }
             // Sensor ID, tappable to write a replacement sensor's ID manually.
-            Surface(
-                shape = RoundedCornerShape(8.dp),
-                color = Color(0x22FFFFFF),
-                onClick = onEditId,
-                modifier = Modifier.fillMaxWidth(0.92f)
-            ) {
-                Text(
-                    text = if (sensorId.isNullOrEmpty()) stringResource(R.string.sensor_id_none)
-                           else stringResource(R.string.sensor_id_value, sensorId),
-                    fontSize = 15.sp, color = Color(0xFF88AACC), fontWeight = FontWeight.Medium,
-                    textAlign = TextAlign.Center,
-                    modifier = Modifier.padding(vertical = 4.dp)
-                )
+            val idChip: @Composable () -> Unit = {
+                Surface(
+                    shape = RoundedCornerShape(8.dp),
+                    color = Color(0x22FFFFFF),
+                    onClick = onEditId,
+                    modifier = Modifier.fillMaxWidth(if (isShortCard) 1f else 0.92f)
+                ) {
+                    Text(
+                        text = if (hasSensorId) stringResource(R.string.sensor_id_value, sensorId!!)
+                               else stringResource(R.string.sensor_id_none),
+                        fontSize = if (isShortCard) 13.sp else 15.sp, color = Color(0xFF88AACC),
+                        fontWeight = FontWeight.Medium, textAlign = TextAlign.Center, maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.padding(horizontal = 4.dp, vertical = if (isShortCard) 2.dp else 4.dp)
+                    )
+                }
             }
             // Per-sensor erase: removes this pairing only, the other tyres keep working.
-            if (!sensorId.isNullOrEmpty()) {
-                TextButton(
-                    onClick = onClear,
-                    contentPadding = PaddingValues(horizontal = 8.dp, vertical = 0.dp),
-                    modifier = Modifier.height(26.dp)
+            val clear: @Composable () -> Unit = {
+                if (hasSensorId) {
+                    TextButton(
+                        onClick = onClear,
+                        contentPadding = PaddingValues(horizontal = 8.dp, vertical = 0.dp),
+                        modifier = Modifier.height(if (isShortCard) 22.dp else 26.dp)
+                    ) {
+                        Text(stringResource(R.string.clear_sensor_action), color = Color(0xFFFF8A80),
+                            fontSize = if (isShortCard) 11.sp else 12.sp, fontWeight = FontWeight.SemiBold,
+                            maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    }
+                }
+            }
+            val progress: @Composable () -> Unit = {
+                if (isPairing) {
+                    val elapsed = 120 - (state as PairingState.Pairing).timeRemainingSec
+                    LinearProgressIndicator(
+                        progress = { (elapsed / 120f).coerceIn(0f, 1f) },
+                        color = AccentGreen, trackColor = Color(0x33FFFFFF),
+                        modifier = Modifier.fillMaxWidth(if (isShortCard) 1f else 0.85f).height(5.dp))
+                }
+            }
+            val status: @Composable () -> Unit = {
+                Text(statusText, fontSize = if (isShortCard) 13.sp else 14.sp, color = statusColor,
+                    textAlign = TextAlign.Center, maxLines = if (isShortCard) 2 else Int.MAX_VALUE,
+                    overflow = TextOverflow.Ellipsis)
+            }
+
+            if (isShortCard) {
+                // Short wide card: identity on the left, ID / status / actions on the right.
+                Row(
+                    modifier = Modifier.fillMaxSize().padding(horizontal = 10.dp, vertical = 6.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
-                    Text(stringResource(R.string.clear_sensor_action), color = Color(0xFFFF8A80),
-                        fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+                    Column(modifier = Modifier.weight(0.45f).fillMaxHeight(),
+                        horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.SpaceEvenly) {
+                        badge()
+                        name()
+                    }
+                    Column(modifier = Modifier.weight(1f).fillMaxHeight(),
+                        horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.SpaceEvenly) {
+                        idChip()
+                        progress()
+                        status()
+                        clear()
+                    }
+                }
+            } else {
+                Column(modifier = Modifier.fillMaxSize().padding(horizontal = 10.dp, vertical = 8.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.SpaceEvenly) {
+                    badge()
+                    name()
+                    idChip()
+                    clear()
+                    progress()
+                    status()
                 }
             }
-            if (isPairing) {
-                val elapsed = 120 - (state as PairingState.Pairing).timeRemainingSec
-                LinearProgressIndicator(
-                    progress = { (elapsed / 120f).coerceIn(0f, 1f) },
-                    color = AccentGreen, trackColor = Color(0x33FFFFFF),
-                    modifier = Modifier.fillMaxWidth(0.85f).height(5.dp))
-            }
-            val statusText = when {
-                isSuccess -> stringResource(R.string.pairing_paired)
-                isPairing -> {
-                    val p = state as PairingState.Pairing
-                    val stepTxt = if (p.step == PairingStep.WAITING_FOR_DROP) stringResource(R.string.pairing_unscrew)
-                                  else stringResource(R.string.pairing_screw_back)
-                    stringResource(R.string.pairing_progress, p.timeRemainingSec, stepTxt)
-                }
-                else -> stringResource(R.string.pairing_tap_to_pair)
-            }
-            val statusColor = when { isSuccess -> AccentGreen; isPairing -> AccentGreen; else -> Color(0xFF6666AA) }
-            Text(statusText, fontSize = 14.sp, color = statusColor, textAlign = TextAlign.Center)
         }
     }
 }

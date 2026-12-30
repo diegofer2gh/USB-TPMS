@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.Image
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
@@ -22,6 +23,8 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Paint
 import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
 import androidx.compose.ui.graphics.toArgb
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -149,7 +152,7 @@ fun TpmsDashboard(
                         isVehicleMoving = false, currentTime = currentTime,
                         alarmKey = activeAlarms[TireNames.SPARE],
                         onClick = { if (it) snoozeTireName = TireNames.SPARE },
-                        modifier = Modifier.fillMaxWidth(0.72f).height(128.dp))
+                        modifier = Modifier.fillMaxWidth(0.72f).height(128.dp), shortCard = true)
                 }
             }
             }
@@ -184,11 +187,7 @@ fun wheelStateColor(
 }
 
 /**
- * Car silhouette with its wheels painted from the live tyre state.
- *
- * It is shared by the dashboard (no highlight, no spare wheel) and by the pairing screen,
- * which highlights the position being paired. [highlightPositionCode] overrides the colour
- * of that wheel, and [highlightAlpha] lets the caller pulse it.
+ * Vehicle illustration shared by the dashboard and pairing screen.
  */
 @Composable
 fun CarDiagram(
@@ -201,107 +200,12 @@ fun CarDiagram(
     highlightAlpha: Float = 1f,
     showSpare: Boolean = false
 ) {
-    val activeAlarms = TpmsManager.activeAlarms.collectAsState().value
-    val wheelColors = mapOf(
-        0x00 to wheelStateColor(state.frontLeft,  activeAlarms[TireNames.FRONT_LEFT],  currentTime, offlineMinutes),
-        0x01 to wheelStateColor(state.frontRight, activeAlarms[TireNames.FRONT_RIGHT], currentTime, offlineMinutes),
-        0x10 to wheelStateColor(state.rearLeft,   activeAlarms[TireNames.REAR_LEFT],   currentTime, offlineMinutes),
-        0x11 to wheelStateColor(state.rearRight,  activeAlarms[TireNames.REAR_RIGHT],  currentTime, offlineMinutes),
-        0x05 to wheelStateColor(state.spare,      activeAlarms[TireNames.SPARE],      currentTime, offlineMinutes)
+    Image(
+        painter = painterResource(R.drawable.tpms_vehicle),
+        contentDescription = stringResource(R.string.vehicle_diagram_description),
+        contentScale = ContentScale.Fit,
+        modifier = modifier
     )
-    // Wheel centres in fraction-of-size coordinates, matching the body drawn below.
-    val wheelPositions = listOf(
-        0x00 to Pair(0.15f, 0.28f),
-        0x01 to Pair(0.85f, 0.28f),
-        0x10 to Pair(0.15f, 0.72f),
-        0x11 to Pair(0.85f, 0.72f),
-        0x05 to Pair(0.50f, 0.87f)
-    )
-    val bodyColor = Color(0xFF2A2D35)
-    val outline   = Color(0xFF454A57)
-
-    Canvas(modifier = modifier) {
-        val w = size.width
-        val h = size.height
-        fun x(f: Float) = w * f
-        fun y(f: Float) = h * f
-        val bodyStroke = (w * 0.035f).coerceAtLeast(2f)
-
-        // Body
-        val body = androidx.compose.ui.graphics.Path().apply {
-            moveTo(x(0.22f), y(0.20f))
-            cubicTo(x(0.22f), y(0.10f), x(0.36f), y(0.05f), x(0.5f), y(0.05f))
-            cubicTo(x(0.64f), y(0.05f), x(0.78f), y(0.10f), x(0.78f), y(0.20f))
-            lineTo(x(0.78f), y(0.80f))
-            cubicTo(x(0.78f), y(0.90f), x(0.64f), y(0.95f), x(0.5f), y(0.95f))
-            cubicTo(x(0.36f), y(0.95f), x(0.22f), y(0.90f), x(0.22f), y(0.80f))
-            close()
-        }
-        drawPath(body, color = bodyColor)
-        drawPath(body, color = outline, style = androidx.compose.ui.graphics.drawscope.Stroke(bodyStroke))
-
-        // Windscreen and rear window
-        val wind = androidx.compose.ui.graphics.Path().apply {
-            moveTo(x(0.32f), y(0.33f))
-            quadraticBezierTo(x(0.5f), y(0.27f), x(0.68f), y(0.33f))
-            lineTo(x(0.62f), y(0.44f))
-            quadraticBezierTo(x(0.5f), y(0.46f), x(0.38f), y(0.44f))
-            close()
-        }
-        drawPath(wind, color = Color(0xFF333845))
-        val rear = androidx.compose.ui.graphics.Path().apply {
-            moveTo(x(0.32f), y(0.68f))
-            quadraticBezierTo(x(0.5f), y(0.64f), x(0.68f), y(0.68f))
-            lineTo(x(0.62f), y(0.78f))
-            quadraticBezierTo(x(0.5f), y(0.80f), x(0.38f), y(0.78f))
-            close()
-        }
-        drawPath(rear, color = Color(0xFF333845))
-
-        // Wheels: thick rounded bars sticking out of the body, coloured by state.
-        val wheelW = w * 0.13f
-        val wheelH = h * 0.13f
-        val wheelCorner = androidx.compose.ui.geometry.CornerRadius(wheelW * 0.35f, wheelH * 0.35f)
-        val innerCorner = androidx.compose.ui.geometry.CornerRadius(wheelW * 0.2f, wheelH * 0.2f)
-
-        fun wheel(cx: Float, cy: Float, color: Color, scale: Float, haloAlpha: Float) {
-            val cw = wheelW * scale
-            val ch = wheelH * scale
-            if (haloAlpha > 0f) {
-                drawCircle(
-                    color = color.copy(alpha = haloAlpha * 0.35f),
-                    radius = cw * 1.15f,
-                    center = androidx.compose.ui.geometry.Offset(x(cx), y(cy))
-                )
-            }
-            drawRoundRect(
-                color = color,
-                topLeft = androidx.compose.ui.geometry.Offset(x(cx) - cw * 0.5f, y(cy) - ch * 0.5f),
-                size = androidx.compose.ui.geometry.Size(cw, ch),
-                cornerRadius = wheelCorner
-            )
-            // subtle inner dark line so the wheel reads as a tyre
-            drawRoundRect(
-                color = Color(0x33000000),
-                topLeft = androidx.compose.ui.geometry.Offset(x(cx) - cw * 0.5f, y(cy) - ch * 0.1667f),
-                size = androidx.compose.ui.geometry.Size(cw, ch * 0.3333f),
-                cornerRadius = innerCorner
-            )
-        }
-
-        wheelPositions.forEach { (code, pos) ->
-            if (code == 0x05 && !showSpare) return@forEach
-            val isHighlighted = code == highlightPositionCode
-            val color = if (isHighlighted) highlightColor else wheelColors.getValue(code)
-            wheel(
-                cx = pos.first,
-                cy = pos.second,
-                color = color,
-                scale = if (code == 0x05) 0.78f else 1f,
-                haloAlpha = if (isHighlighted) highlightAlpha else 0f
-            )
-        }
-    }
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -389,7 +293,8 @@ fun TireCard(
     lowPsi: Float, highPsi: Float, highTmp: Int,
     isVehicleMoving: Boolean, currentTime: Long,
     alarmKey: String?,
-    onClick: (isAlert: Boolean) -> Unit, modifier: Modifier = Modifier
+    onClick: (isAlert: Boolean) -> Unit, modifier: Modifier = Modifier,
+    shortCard: Boolean = false
 ) {
     val offlineMinutes = TpmsManager.offlineAlarmMinutes.collectAsState().value
     val offlineSound = TpmsManager.offlineAlarmSound.collectAsState().value
@@ -445,8 +350,8 @@ fun TireCard(
         BoxWithConstraints(modifier = Modifier.fillMaxSize().padding(horizontal = 10.dp, vertical = 8.dp)) {
             // The spare tyre is drawn as a short, wide card, where the full vertical stack used
             // by the four wheel cards does not fit and its readings were clipped by the card
-            // bounds. Wide-but-short cards switch to a two-column layout instead.
-            val isShortCard = maxHeight < 150.dp && maxWidth >= maxHeight * 2.2f
+            // bounds. Short cards switch to a two-column layout instead.
+            val isShortCard = shortCard || maxHeight < 150.dp
             if (data == null) {
                 Column(modifier = Modifier.fillMaxSize(),
                     horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.SpaceEvenly) {

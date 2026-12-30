@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<appwidget-provider xmlns:android="http://schemas.android.com/apk/res/android"
+    android:description="@string/tpms_widget_description"
+    android:initialLayout="@layout/tpms_widget"
+    android:minHeight="56dp"
+    android:minWidth="56dp"
+    android:previewImage="@drawable/tpms_widget_verde"
+    android:resizeMode="horizontal|vertical"
+    android:targetCellHeight="1"
+    android:targetCellWidth="1"
+    android:updatePeriodMillis="0"
+    android:widgetCategory="home_screen" />

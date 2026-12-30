@@ -1,3 +1,13 @@
+# Changelog - v1.22 TPMS widget, refreshed artwork and spare-card layout (2026-12-28)
+
+* **App icon and vehicle illustration:** use the supplied TPMS indicator for the launcher icon and the supplied car artwork in the dashboard and pairing screen.
+* **Circular home-screen widget:** show green when all configured tyres have fresh, healthy readings; red for pressure or temperature problems; yellow for low sensor battery; and grey when readings are missing, cached or stale. Refresh it when readings, alarms or thresholds change.
+
+* **Spare card on the pairing screen:** the fifth card was 120 dp tall but kept the same vertical stack as the four wheel cards (badge + name + sensor ID + *Remove sensor* + status), which needs about 140 dp, so its bottom rows were cut off by the card bounds. The pairing card now uses the same two-column layout as the dashboard when it is short and wide (identity on the left, ID / status / actions on the right), with slightly smaller type, and it is 128 dp tall. The dashboard spare card used a size heuristic (`maxWidth >= maxHeight * 2.2`) that its real 236×128 dp size never satisfied, so it silently fell back to the clipped stack too; both screens now mark the spare card explicitly.
+* Version 1.22 (22).
+
+---
+
 # Changelog - v1.21 Real data vs. cache, receiver wipe and moving sensors (2026-12-23)
 
 * **The receiver sends no timestamps:** it just replays its in-memory state every 2 s. The app used to treat "a frame arrived" as "the sensor just measured", so a removed sensor (or the not-yet-fitted spare) kept showing a pressure and a self-renewing "last reading". `TireData` now exposes `lastChangeMs` (when the values actually changed while listening, `null` if only the cache has been seen), `cached`, `firstSeenMs` and `measurementAgeMs()`. The very first frame after connecting is marked as cache; a non-existent sensor stays "Cached" forever, which is exactly how it is told apart from a live one. See issue #7.

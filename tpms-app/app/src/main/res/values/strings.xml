@@ -1,5 +1,7 @@
 <resources>
     <string name="app_name" translatable="false">USB-TPMS</string>
+    <string name="vehicle_diagram_description">Vehicle and TPMS sensors</string>
+    <string name="tpms_widget_description">Overall TPMS status: green OK, red pressure or temperature, yellow battery, grey no data.</string>
 
     <!-- Dashboard -->
     <string name="dashboard_title">🚗  Vehicle TPMS</string>
