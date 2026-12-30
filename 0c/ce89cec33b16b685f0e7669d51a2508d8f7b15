@@ -1,0 +1,21 @@
+tpms-app/app/src/main/java/com/die2ff/usbtpms/TpmsWidgetProvider.kt
+  s_94fe8374d7fa3d::t_3607031e7375ef 1-80
+tpms-app/app/src/main/res/values-es-rES/strings.xml
+  s_94fe8374d7fa3d::t_de4c6bc690623a 2-3
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.6",
+  "base_commit_sha": "0cce89cec33b16b685f0e7669d51a2508d8f7b15",
+  "prompts": {},
+  "sessions": {
+    "s_94fe8374d7fa3d": {
+      "agent_id": {
+        "tool": "opencode",
+        "id": "ses_d4477fb07ffeQl1e9fAeBI9bf7",
+        "model": "inditex/KAIA/deepseek-v4.1-flash_high"
+      },
+      "human_author": "Diego Fernandez Fernandez <diegoff@tempe.es>"
+    }
+  }
+}
